@@ -441,10 +441,31 @@ const BOOK_SOURCES = [
   { tab: 'src_salam2', account: 'a-salam2', file: '1opCfxKEVpP8fZabc37wPOOxmoPXzo_tT_0xnJ-JIr_w', cols: ['Sheet2!A:A', 'Sheet2!C:C', 'Sheet2!H:H'], match: /^\s*booking\s*$/i },
   { tab: 'src_downtown', account: 'a-dt1', file: '1_8ihrFsD4YLF67wFjA3uDVCxZglfz2KvTHX1-_DAepk', cols: ['Digital!A:A', '', 'Digital!AG:AG'], match: /^\s*booked\s*$/i },
   { tab: 'src_alkadi', account: 'a-alkadi', file: '19N3zqBRf_qh-_HJpitAHNMNjySm6hk3hfhhHmXQNIfw', cols: ['Leads!A:A', '', 'Leads!I:I'], match: /^\s*booked\s*$/i },
-  { tab: 'src_eatright', account: 'a-eatright', file: '1XC8T9QgoXdV9puo8yxi9LFBUgRIJx1l6qEWDECZW6Jw', daily: true },
+  { tab: 'src_eatright', account: 'amxi41kxlzpb06f', file: '1XC8T9QgoXdV9puo8yxi9LFBUgRIJx1l6qEWDECZW6Jw', daily: true },
 ];
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
 
+const MONFULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function erCandidates_(t) {
+  const a = MON3[t.m], f = MONFULL[t.m], y = t.y, out = [];
+  [a, f, f.slice(0, 3), a.toUpperCase(), f.toUpperCase(), f.slice(0, 3).toUpperCase()].forEach(n => { [n + ' ' + y, n + ' ' + y + ' ', n].forEach(x => { if (out.indexOf(x) < 0) out.push(x); }); });
+  return out;
+}
+/** بيجرب أسماء التاب المحتملة للشهر لحد ما يلاقي اللي موجود فعلاً في شيت إيت رايت. */
+function setErFormula_(sh, file, t, col) {
+  const cands = erCandidates_(t);
+  for (let i = 0; i < cands.length; i++) {
+    const cell = sh.getRange(1, col);
+    cell.setFormula('=IMPORTRANGE("' + file + '","' + cands[i] + '!A1:F40")');
+    SpreadsheetApp.flush();
+    let v = '';
+    for (let k = 0; k < 6; k++) { Utilities.sleep(700); v = String(cell.getDisplayValue()); if (v && v.indexOf('Loading') < 0) break; }
+    if (v && v.indexOf('#') !== 0 && v.indexOf('Loading') < 0) { t.name = cands[i]; return true; }
+  }
+  t.name = cands[0];
+  sh.getRange(1, col).setFormula('=IMPORTRANGE("' + file + '","' + t.name + '!A1:F40")');
+  return false;
+}
 function srcSheet_(tab) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   return ss.getSheetByName(tab) || ss.insertSheet(tab);
@@ -458,13 +479,12 @@ function setupBookingSources() {
   BOOK_SOURCES.forEach(s => {
     const sh = srcSheet_(s.tab);
     if (s.daily) {
-      eatRightTabs_().forEach((t, i) => sh.getRange(1, 1 + i * 8).setFormula('=IMPORTRANGE("' + s.file + '","' + t.name + '!A1:F40")'));
-      sh.getRange(1, 17).setValue(JSON.stringify(eatRightTabs_()));
+      const ts = eatRightTabs_(); ts.forEach((t, i) => setErFormula_(sh, s.file, t, 1 + i * 8));
+      sh.getRange(1, 17).setValue(JSON.stringify(ts));
     } else {
       s.cols.forEach((c, i) => { if (c) sh.getRange(1, 1 + i).setFormula('=IMPORTRANGE("' + s.file + '","' + c + '")'); });
     }
   });
-  if (!read_('adsAccounts').some(a => a.id === 'a-eatright')) write_('adsAccounts', 'a-eatright', { name: 'إيت رايت', client: 'إيت رايت', platform: 'meta', type: 'service', adAccountId: '', currency: 'EGP', active: 'yes', created: Date.now() });
   Logger.log('تمام: افتح تابات src_ ودوس Allow access في كل واحد.');
 }
 function ymd_(v) {
@@ -486,12 +506,14 @@ function sheetBookings_() {
     if (!sh) { out.status[s.tab] = 'مش متجهز'; return; }
     try {
       const vals = sh.getDataRange().getValues();
-      if (!vals.length || String(vals[0][0]).indexOf('#') === 0) { out.status[s.tab] = 'محتاج Allow access'; return; }
+      if (!vals.length || (!s.daily && String(vals[0][0]).indexOf('#') === 0)) { out.status[s.tab] = 'محتاج Allow access'; return; }
       if (s.daily) {
         let tabs = []; try { tabs = JSON.parse(sh.getRange(1, 17).getValue() || '[]'); } catch (e) {}
         const want = eatRightTabs_();
-        if (JSON.stringify(tabs.map(t => t.name)) !== JSON.stringify(want.map(t => t.name))) {
-          want.forEach((t, i) => sh.getRange(1, 1 + i * 8).setFormula('=IMPORTRANGE("' + s.file + '","' + t.name + '!A1:F40")'));
+        const broken = String(vals[0][0]).indexOf('#') === 0, lastTry = Number(sh.getRange(1, 18).getValue()) || 0;
+        if (JSON.stringify(tabs.map(t => t.y + '-' + t.m)) !== JSON.stringify(want.map(t => t.y + '-' + t.m)) || (broken && Date.now() - lastTry > 6 * 3600e3)) {
+          sh.getRange(1, 18).setValue(Date.now());
+          want.forEach((t, i) => setErFormula_(sh, s.file, t, 1 + i * 8));
           sh.getRange(1, 17).setValue(JSON.stringify(want)); tabs = want;
         }
         tabs.forEach((t, i) => {
@@ -503,7 +525,6 @@ function sheetBookings_() {
             const n = x => Number(String(x).replace(/[^\d.]/g, '')) || 0;
             const msgs = n(vals[r][c0 + 1]), leads = n(vals[r][c0 + 2]), closed = n(vals[r][c0 + 3]), spend = n(vals[r][c0 + 5]);
             if (!msgs && !leads && !closed && !spend) continue;
-            out.perf.push({ id: 'er_' + date, date: date, platform: 'meta', accountId: s.account, campaign: '', adset: '', ad: '', spend: spend, messages: msgs, leads: leads, orders: 0, revenue: 0, source: 'sheet' });
             if (closed) out.bookings.push({ id: 'sb_er_' + date, date: date, accountId: s.account, campaign: '', bookings: closed, attended: 0, note: 'من شيت إيت رايت', auto: true });
           }
         });

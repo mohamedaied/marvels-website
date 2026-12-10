@@ -40,7 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .gerr{color:#F7A65A;min-height:1.5em;margin-top:10px!important}
 </style>
 <div class="gate" id="gate"><div class="gbox">
-  <span class="wm" dir="ltr">MARVELS</span><h2>بيرفورمانس الإعلانات</h2><p>الصفحة دي للتيم بس. اكتب كلمة السر عشان تدخل.</p>
+  <span class="wm" dir="ltr">MARVELS</span><h2>بيرفورمانس الإعلانات</h2><p>اكتب كلمة السر اللي وصلتك عشان تدخل.</p>
   <form id="gForm"><input id="gPass" type="password" autocomplete="current-password" placeholder="كلمة السر" aria-label="كلمة السر"><button class="btn pri" id="gBtn">دخول</button></form>
   <p class="gerr" id="gErr" role="alert"></p>
 </div></div>
@@ -54,8 +54,8 @@ header .btn{background:transparent;color:#fff;border-color:#2C4C66}
 header .btn.pri{background:#F28C28;color:#12324A;border-color:#F28C28}
 </style>
 <header class="band">
-  <div><span class="wm" dir="ltr">MARVELS</span><h1>بيرفورمانس الإعلانات</h1>
-    <p class="sub"><span id="mode">بيحمّل…</span> · <a href="/admin/team.html">لوحة التاسكات</a></p></div>
+  <div><span class="wm" dir="ltr">MARVELS</span><h1 id="h1">بيرفورمانس الإعلانات</h1>
+    <p class="sub"><span id="mode">بيحمّل…</span><span id="teamLink"> · <a href="/admin/team.html">لوحة التاسكات</a></span></p></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn" id="setBtn" hidden>الإعدادات</button>
     <button class="btn" id="bookBtn">حجوزات وحضور</button>
@@ -183,6 +183,9 @@ dialog::backdrop{background:rgba(11,24,34,.55)}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="accFind">هات أكاونتات Meta اللي عندي</button><button class="btn" id="accAdd">+ أكاونت يدوي</button></div>
   <div id="accFound"></div>
   <p class="hint">النوع: خدمات (مسدجات وليدز وحجوزات) أو منتجات (أوردرات). الـ Ad Account ID مطلوب لـ Meta بس.</p>
+  <h4>دخول العملاء</h4>
+  <p class="hint" style="margin-top:0">كل عميل بكلمة السر بتاعته بيشوف أكاونتاته هو بس (حسب خانة «العميل» في الأكاونتات)، ومش بيقدر يدخّل أو يعدّل حاجة. اللينك: <b dir="ltr">marvels-digital.com/admin/ads.html</b></p>
+  <div id="cliList"></div>
   <div class="acts"><span></span><button class="btn pri" id="setClose">تمام</button></div>
 </div></dialog>
 
@@ -226,11 +229,14 @@ const metaTok=()=>ls.get('mv.meta.token','');
 async function load(){
   if(!KEY)return;const [from,to]=period();const my=++loading;setMode('بيحمّل…',false);
   try{const j=await call({action:'ads_load',from,to});if(my!==loading)return;
-    ROLE=j.role;D={accounts:j.accounts||[],perf:j.perf||[],bookings:j.bookings||[],meta:j.meta||{},sources:j.sources||{}};
+    ROLE=j.role;D={accounts:j.accounts||[],perf:j.perf||[],bookings:j.bookings||[],meta:j.meta||{},sources:j.sources||{},clients:j.clients||[],client:j.client||''};
+    const isC=ROLE==='client';['entryBtn','bookBtn'].forEach(k=>$(k).hidden=isC);$('teamLink').hidden=isC;
+    $('h1').textContent=isC?'بيرفورمانس '+D.client:'بيرفورمانس الإعلانات';document.title=(isC?D.client:'بيرفورمانس الإعلانات')+' — Marvels';
     $('gate').hidden=true;$('setBtn').hidden=ROLE!=='owner';
     const l=D.meta.last,tok=metaTok();
     setMode(l?'Meta اتحدث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+(l.errors&&l.errors.length?' · فيه '+l.errors.length+' أكاونت مش راضي يتسحب':''):'Meta لسه ما اتسحبش',(!l)||(l.errors&&l.errors.length));
     if(ROLE==='owner'&&!tok)setMode('Meta مش مربوط على الجهاز ده — من الإعدادات',true);
+    if(ROLE==='client')setMode(l?'آخر تحديث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'',false);
     if(ROLE==='owner'&&tok&&!autoDone){autoDone=true;if(!l||Date.now()-l.at>30*60e3)setTimeout(()=>sync(3,true),300)}
     render();
   }catch(e){if(e.code==='unauthorized')logout('كلمة السر غلط أو اتغيرت');else setMode('مش قادر أوصل للشيت — اتأكد من النت',true)}
@@ -425,7 +431,7 @@ $('bClose').onclick=()=>$('dBook').close();
 $('bookBtn').onclick=openBook;
 
 /* ---------- الإعدادات ---------- */
-function openSet(){renderAcc();$('tokState').textContent=metaTok()?'Meta مربوط على الجهاز ده. الأرقام بتتسحب لما تفتح الصفحة وكل نص ساعة وهي مفتوحة.':'Meta مش مربوط على الجهاز ده. الصق الـ Access Token (بصلاحية ads_read). بيتحفظ في المتصفح ده بس.';$('dSet').showModal()}
+function openSet(){renderAcc();renderCli();$('tokState').textContent=metaTok()?'Meta مربوط على الجهاز ده. الأرقام بتتسحب لما تفتح الصفحة وكل نص ساعة وهي مفتوحة.':'Meta مش مربوط على الجهاز ده. الصق الـ Access Token (بصلاحية ads_read). بيتحفظ في المتصفح ده بس.';$('dSet').showModal()}
 function renderAcc(){
   const sel=(v,o)=>o.map(([k,l])=>`<option value="${k}"${v===k?' selected':''}>${l}</option>`).join('');
   $('accList').innerHTML=D.accounts.map(a=>`<div class="arow" data-aid="${esc(a.id)}">
@@ -498,6 +504,24 @@ async function sync(days,quiet){
 }
 $('sync3').onclick=()=>sync(3);$('sync30').onclick=()=>sync(30);$('sync90').onclick=()=>sync(90);
 $('setClose').onclick=()=>$('dSet').close();
+const LINK='https://marvels-digital.com/admin/ads.html';
+function renderCli(){
+  const names=[...new Set(D.accounts.filter(a=>a.client&&a.active!=='no').map(a=>a.client))].sort();
+  $('cliList').innerHTML=names.map(n=>{const c=D.clients.find(x=>x.client===n);const on=c&&c.active!=='no';
+    return`<div class="lrow"><span><b>${esc(n)}</b><br><small>${on?'كلمة السر: <b dir="ltr" style="font-family:monospace">'+esc(c.key)+'</b>':c?'متوقف':'لسه مالوش دخول'}</small></span>
+    ${on?`<button type="button" class="btn" style="color:var(--ink);min-height:36px" data-cpy="${esc(c.key)}" data-n="${esc(n)}">نسخ الرسالة</button><button type="button" style="color:var(--red)" data-coff="${esc(c.id)}">إيقاف</button>`
+      :`<button type="button" class="btn" style="color:var(--ink);min-height:36px" data-cnew="${esc(n)}" data-cid="${c?esc(c.id):''}">${c?'تشغيل بكلمة جديدة':'اعمل كلمة سر'}</button>`}</div>`}).join('')||'<p class="hint">ضيف خانة «العميل» للأكاونتات الأول.</p>';
+}
+function newKey(){const a='abcdefghjkmnpqrstuvwxyz23456789';let k='';const r=crypto.getRandomValues(new Uint32Array(10));r.forEach(x=>k+=a[x%a.length]);return k}
+$('cliList').addEventListener('click',async e=>{
+  const nb=e.target.closest('[data-cnew]'),ob=e.target.closest('[data-coff]'),cb=e.target.closest('[data-cpy]');
+  if(cb){const msg='أهلاً، تقدر تتابع نتايج إعلاناتك مع Marvels من هنا:\n'+LINK+'\nكلمة السر: '+cb.dataset.cpy;
+    try{await navigator.clipboard.writeText(msg);toast('اتنسخت الرسالة — ابعتها لـ '+cb.dataset.n)}catch(err){toast('انسخ كلمة السر من فوق')}return}
+  if(nb){const id=nb.dataset.cid||('c'+uid()),v={client:nb.dataset.cnew,key:newKey(),active:'yes',created:Date.now()};
+    try{await call({action:'set',col:'adsClients',id,data:v});D.clients=D.clients.filter(c=>c.id!==id).concat([{id,...v}]);renderCli();toast('اتعملت كلمة سر لـ '+v.client)}catch(err){toast('ما اتعملتش')}return}
+  if(ob){const c=D.clients.find(x=>x.id===ob.dataset.coff);if(!c)return;const v={...c,active:'no'};delete v.id;
+    try{await call({action:'set',col:'adsClients',id:c.id,data:v});c.active='no';renderCli();toast('اتقفل دخول '+c.client)}catch(err){toast('ما اتقفلش')}}
+});
 $('setBtn').onclick=openSet;
 
 if(!API||API.indexOf('script.google.com')<0){$('gForm').hidden=true;$('gErr').textContent='الصفحة لسه ما اتربطتش بالشيت.'}

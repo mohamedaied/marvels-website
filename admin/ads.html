@@ -440,7 +440,7 @@ $('accList').addEventListener('change',async e=>{const row=e.target.closest('[da
 $('accFind').onclick=async()=>{
   const tok=metaTok();if(!tok){toast('حط التوكن الأول');return}
   $('accFind').disabled=true;$('accFound').innerHTML='<p class="hint">بيدوّر…</p>';
-  try{let url=GRAPH+'me/adaccounts?fields=name,account_id,currency,account_status,business{name}&limit=200&access_token='+encodeURIComponent(tok),all=[],g=0;
+  try{let url=GRAPH+'me/adaccounts?fields=name,account_id,currency,account_status&limit=200&access_token='+encodeURIComponent(tok),all=[],g=0;
     while(url&&g++<20){const j=await (await fetch(url)).json();if(j.error)throw new Error(j.error.message);all=all.concat(j.data||[]);url=(j.paging&&j.paging.next)||null}
     const have=new Set(D.accounts.map(a=>String(a.adAccountId||'').replace(/^act_/,'')));
     const fresh=all.filter(a=>!have.has(String(a.account_id))).sort((a,b)=>(a.account_status===1?0:1)-(b.account_status===1?0:1)||String(a.name).localeCompare(String(b.name)));

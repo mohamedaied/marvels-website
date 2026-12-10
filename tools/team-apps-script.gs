@@ -122,6 +122,7 @@ function doPost(e) {
   const role = role_(b.key);
   if (!role) return json_({ ok: false, error: 'unauthorized' });
   const a = b.action;
+  if (String(a).indexOf('ads_') === 0) return adsHandle_(b, role);
 
   if (a === 'load') {
     const out = { ok: true, role: role, members: read_('members'), tasks: read_('tasks') };
@@ -358,4 +359,73 @@ const SEED_TASKS = [
   "priority": "mid",
   "title": "مراجعة الأكونتات (هايلايتس، ستوريز، بايو، ديسبلاي)"
  }
+];
+
+/* ================= بيرفورمانس الميديا باينج =================
+ * Meta بيتسحب من متصفح صاحب الحساب وهو فاتح صفحة الداشبورد (admin/ads.html)، والتوكن متخزن في متصفحه بس.
+ * شغّل seedAdsAccounts مرة واحدة.
+ * TikTok / Snapchat / Google: إدخال يدوي من الصفحة.
+ */
+SCHEMA.adsAccounts = { sheet: 'الأكاونتات', cols: ['id', 'name', 'client', 'platform', 'type', 'adAccountId', 'currency', 'active', 'created'], owner: true };
+SCHEMA.adsPerf = { sheet: 'الأداء', cols: ['id', 'date', 'platform', 'accountId', 'campaign', 'adset', 'ad', 'spend', 'messages', 'leads', 'orders', 'revenue', 'source', 'updated'] };
+SCHEMA.adsBookings = { sheet: 'الحجوزات', cols: ['id', 'date', 'accountId', 'campaign', 'bookings', 'attended', 'note', 'updated'] };
+['spend', 'messages', 'leads', 'orders', 'revenue', 'bookings', 'attended'].forEach(c => NUM_COLS.push(c));
+Object.assign(LABELS, { platform: 'المنصة', type: 'النوع', adAccountId: 'Ad Account ID', currency: 'العملة', active: 'شغال', date: 'التاريخ',
+  accountId: 'الأكاونت (ID)', campaign: 'الكامبين', adset: 'الأدسيت', ad: 'الإعلان', spend: 'السبند', messages: 'مسدجات', leads: 'ليدز',
+  orders: 'أوردرات', revenue: 'المبيعات', source: 'المصدر', bookings: 'حجوزات', attended: 'حضور', note: 'ملاحظة' });
+
+
+function adsHandle_(b, role) {
+  const a = b.action, p = PropertiesService.getScriptProperties();
+  if (a === 'ads_load') {
+    const from = String(b.from || '0000-00-00'), to = String(b.to || '9999-99-99');
+    const inR = r => r.date >= from && r.date <= to;
+    return json_({ ok: true, role: role, accounts: read_('adsAccounts'), perf: read_('adsPerf').filter(inR), bookings: read_('adsBookings').filter(inR),
+      meta: { last: JSON.parse(p.getProperty('META_LAST_SYNC') || 'null') } });
+  }
+  if (a === 'ads_bulk') {
+    if (role !== 'owner') return json_({ ok: false, error: 'unauthorized' });
+    const rows = (Array.isArray(b.rows) ? b.rows : []).filter(r => r && /^[A-Za-z0-9_-]{1,60}$/.test(String(r.id || '')));
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try { bulkUpsert_('adsPerf', rows); } finally { lock.releaseLock(); }
+    if (b.done) p.setProperty('META_LAST_SYNC', JSON.stringify({ at: Date.now(), rows: Number(b.total) || rows.length, errors: (Array.isArray(b.errors) ? b.errors : []).slice(0, 20).map(String) }));
+    return json_({ ok: true, n: rows.length });
+  }
+  return json_({ ok: false, error: 'bad_request' });
+}
+
+function bulkUpsert_(name, rows) {
+  if (!rows.length) return;
+  const s = SCHEMA[name], sh = sheet_(name), n = sh.getLastRow(), W = s.cols.length;
+  const all = n >= 2 ? sh.getRange(2, 1, n - 1, W).getValues().map(r => s.cols.map((c, i) => c === 'id' ? "'" + r[i] : cell_(c, r[i]))) : [];
+  const idx = {};
+  all.forEach((r, i) => { idx[String(r[0]).replace(/^'/, '')] = i; });
+  rows.forEach(d => {
+    const row = s.cols.map(c => c === 'id' ? "'" + d.id : c === 'updated' ? Date.now() : cell_(c, d[c]));
+    if (idx[d.id] !== undefined) all[idx[d.id]] = row; else { idx[d.id] = all.length; all.push(row); }
+  });
+  sh.getRange(2, 1, all.length, W).setValues(all);
+}
+
+/** شغّلها مرة واحدة: بتدخّل أكاونتات Meta المقترحة (تتعدل بعد كده من صفحة الإعدادات). */
+function seedAdsAccounts() {
+  if (read_('adsAccounts').length) { Logger.log('الأكاونتات موجودة بالفعل.'); return; }
+  const t = Date.now();
+  SEED_ADS_ACCOUNTS.forEach((x, i) => write_('adsAccounts', x.id, Object.assign({ active: 'yes', currency: '', created: t + i }, x)));
+  sheet_('adsPerf'); sheet_('adsBookings');
+  Logger.log('تمام: ' + SEED_ADS_ACCOUNTS.length + ' أكاونت.');
+}
+
+const SEED_ADS_ACCOUNTS = [
+  { id: 'a-salam1', name: 'السلام الدولي — الأساسي', client: 'السلام الدولي', platform: 'meta', type: 'service', adAccountId: 'act_1060719861546488' },
+  { id: 'a-salam2', name: 'السلام الدولي — الثانوي', client: 'السلام الدولي', platform: 'meta', type: 'service', adAccountId: 'act_689226289704636' },
+  { id: 'a-dt1', name: 'داون تاون — Downtown Clinics', client: 'داون تاون', platform: 'meta', type: 'service', adAccountId: 'act_679784647833540' },
+  { id: 'a-dt2', name: 'داون تاون — Downtown Ads', client: 'داون تاون', platform: 'meta', type: 'service', adAccountId: 'act_1378594146482071' },
+  { id: 'a-newyou', name: 'نيويو 24', client: 'نيويو', platform: 'meta', type: 'service', adAccountId: 'act_748332610291810' },
+  { id: 'a-alkadi', name: 'درة القاضي — Alkadi Group', client: 'درة القاضي', platform: 'meta', type: 'service', adAccountId: 'act_1063386644868199' },
+  { id: 'a-link', name: 'لينك سوليوشن', client: 'لينك سوليوشن', platform: 'meta', type: 'service', adAccountId: 'act_820338117296123' },
+  { id: 'a-kleen3', name: 'كلين 3', client: 'كلين', platform: 'meta', type: 'ecom', adAccountId: 'act_2135974360399283' },
+  { id: 'a-pinkme', name: 'بينك مي', client: 'بينك مي', platform: 'meta', type: 'ecom', adAccountId: 'act_1463866085746414' },
+  { id: 'a-effendi', name: 'محمود أفندي', client: 'محمود أفندي', platform: 'meta', type: 'ecom', adAccountId: 'act_996094009660923' },
 ];

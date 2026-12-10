@@ -470,9 +470,12 @@ async function sync(days,quiet){
     try{
       if(!acc.currency){const c=await (await fetch(GRAPH+act+'?fields=currency&access_token='+encodeURIComponent(tok))).json();
         if(c.currency){acc.currency=c.currency;const v={...acc};delete v.id;call({action:'set',col:'adsAccounts',id:acc.id,data:v}).catch(()=>{})}}
-      let url=GRAPH+act+'/insights?level=ad&time_increment=1&limit=500&fields='+encodeURIComponent('campaign_name,adset_name,ad_name,ad_id,spend,actions,action_values')
-        +'&time_range='+encodeURIComponent(JSON.stringify({since:acc.backfilled==='yes'?since:since90,until}))+'&access_token='+encodeURIComponent(tok),g=0,okAcc=true;
-      while(url&&g++<80){const j=await (await fetch(url)).json();if(j.error){errors.push(acc.name+': '+j.error.message);okAcc=false;break}
+      const wins=[];if(acc.backfilled==='yes')wins.push([since,until]);else{let d=parseD(since90);while(dstr(d)<=until){const e=new Date(d.getFullYear(),d.getMonth(),d.getDate()+14);wins.push([dstr(d),dstr(e)<until?dstr(e):until]);d=new Date(e.getFullYear(),e.getMonth(),e.getDate()+1)}}
+      let okAcc=true;
+      for(const [wf,wt] of wins){
+      let url=GRAPH+act+'/insights?level=ad&time_increment=1&limit=250&fields='+encodeURIComponent('campaign_name,adset_name,ad_name,ad_id,spend,actions,action_values')
+        +'&time_range='+encodeURIComponent(JSON.stringify({since:wf,until:wt}))+'&access_token='+encodeURIComponent(tok),g=0,tries=0;
+      while(url&&g++<80){const j=await (await fetch(url)).json();if(j.error){if(tries++<2){await new Promise(r=>setTimeout(r,1500));g--;continue}errors.push(acc.name+' ('+wf+'): '+j.error.message);okAcc=false;break}
         (j.data||[]).forEach(d=>{const n={},v={};(d.actions||[]).forEach(x=>n[x.action_type]=Number(x.value)||0);(d.action_values||[]).forEach(x=>v[x.action_type]=Number(x.value)||0);
           rows.push({id:'m_'+d.date_start+'_'+d.ad_id,date:d.date_start,platform:'meta',accountId:acc.id,campaign:d.campaign_name||'',adset:d.adset_name||'',ad:d.ad_name||'',spend:Number(d.spend)||0,
             messages:pick(n,['onsite_conversion.messaging_conversation_started_7d','onsite_conversion.total_messaging_connection']),
@@ -480,6 +483,7 @@ async function sync(days,quiet){
             orders:pick(n,['omni_purchase','purchase','offsite_conversion.fb_pixel_purchase','onsite_web_purchase']),
             revenue:pick(v,['omni_purchase','purchase','offsite_conversion.fb_pixel_purchase']),source:'meta'})});
         url=(j.paging&&j.paging.next)||null}
+      }
       if(okAcc&&acc.backfilled!=='yes')filled.push(acc);
     }catch(err){errors.push(acc.name+': '+(err.message||err))}
   }

@@ -220,7 +220,7 @@ function period(){
     default:return[dstr(new Date(t.getFullYear(),t.getMonth(),1)),td];
   }
 }
-let loading=0,autoDone=false,syncing=false;
+let loading=0,autoDone=false,syncing=false,queued=0,queuedQuiet=true;
 const GRAPH='https://graph.facebook.com/v21.0/';
 const metaTok=()=>ls.get('mv.meta.token','');
 async function load(){
@@ -460,9 +460,10 @@ $('fTok').addEventListener('submit',async e=>{e.preventDefault();const t=$('tok'
   catch(err){toast('التوكن مش شغال: '+(err.message||''))}});
 $('tokClear').onclick=()=>{ls.set('mv.meta.token','');$('tokState').textContent='اتشال التوكن من الجهاز ده.'};
 async function sync(days,quiet){
-  const tok=metaTok();if(!tok){toast('حط التوكن الأول من الإعدادات');return}if(ROLE!=='owner'||syncing)return;syncing=true;
+  const tok=metaTok();if(!tok){toast('حط التوكن الأول من الإعدادات');return}if(ROLE!=='owner')return;
+  if(syncing){queued=Math.max(queued,days);queuedQuiet=queuedQuiet&&!!quiet;return}syncing=true;
   setMode('بيسحب من Meta…',false);['sync3','sync30','sync90'].forEach(k=>$(k).disabled=true);
-  const t=new Date(),until=dstr(t),since=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-(days-1)));
+  const t=new Date(),until=dstr(t),since=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-(days-1))),since90=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-89)),filled=[];
   const rows=[],errors=[],pick=(o,ks)=>{for(const k of ks)if(o[k])return o[k];return 0};
   for(const acc of active().filter(a=>a.platform==='meta'&&a.adAccountId)){
     const act=/^act_/.test(acc.adAccountId)?acc.adAccountId:'act_'+acc.adAccountId;
@@ -470,8 +471,8 @@ async function sync(days,quiet){
       if(!acc.currency){const c=await (await fetch(GRAPH+act+'?fields=currency&access_token='+encodeURIComponent(tok))).json();
         if(c.currency){acc.currency=c.currency;const v={...acc};delete v.id;call({action:'set',col:'adsAccounts',id:acc.id,data:v}).catch(()=>{})}}
       let url=GRAPH+act+'/insights?level=ad&time_increment=1&limit=500&fields='+encodeURIComponent('campaign_name,adset_name,ad_name,ad_id,spend,actions,action_values')
-        +'&time_range='+encodeURIComponent(JSON.stringify({since,until}))+'&access_token='+encodeURIComponent(tok),g=0;
-      while(url&&g++<50){const j=await (await fetch(url)).json();if(j.error){errors.push(acc.name+': '+j.error.message);break}
+        +'&time_range='+encodeURIComponent(JSON.stringify({since:acc.backfilled==='yes'?since:since90,until}))+'&access_token='+encodeURIComponent(tok),g=0,okAcc=true;
+      while(url&&g++<80){const j=await (await fetch(url)).json();if(j.error){errors.push(acc.name+': '+j.error.message);okAcc=false;break}
         (j.data||[]).forEach(d=>{const n={},v={};(d.actions||[]).forEach(x=>n[x.action_type]=Number(x.value)||0);(d.action_values||[]).forEach(x=>v[x.action_type]=Number(x.value)||0);
           rows.push({id:'m_'+d.date_start+'_'+d.ad_id,date:d.date_start,platform:'meta',accountId:acc.id,campaign:d.campaign_name||'',adset:d.adset_name||'',ad:d.ad_name||'',spend:Number(d.spend)||0,
             messages:pick(n,['onsite_conversion.messaging_conversation_started_7d','onsite_conversion.total_messaging_connection']),
@@ -479,13 +480,17 @@ async function sync(days,quiet){
             orders:pick(n,['omni_purchase','purchase','offsite_conversion.fb_pixel_purchase','onsite_web_purchase']),
             revenue:pick(v,['omni_purchase','purchase','offsite_conversion.fb_pixel_purchase']),source:'meta'})});
         url=(j.paging&&j.paging.next)||null}
+      if(okAcc&&acc.backfilled!=='yes')filled.push(acc);
     }catch(err){errors.push(acc.name+': '+(err.message||err))}
   }
-  const chunks=[];for(let i=0;i<rows.length;i+=400)chunks.push(rows.slice(i,i+400));if(!chunks.length)chunks.push([]);
+  const chunks=[];for(let i=0;i<rows.length;i+=1500)chunks.push(rows.slice(i,i+1500));if(!chunks.length)chunks.push([]);
   try{for(let i=0;i<chunks.length;i++)await call({action:'ads_bulk',rows:chunks[i],done:i===chunks.length-1,total:rows.length,errors});
     if(!quiet||errors.length)toast('اتسحب '+rows.length+' سطر من Meta'+(errors.length?' · مشاكل: '+errors.join(' | '):''))}
   catch(err){toast('ما قدرتش أحفظ الأرقام: '+(err.message||''))}
-  syncing=false;['sync3','sync30','sync90'].forEach(k=>$(k).disabled=false);load();
+  for(const acc of filled){acc.backfilled='yes';const v={...acc};delete v.id;try{await call({action:'set',col:'adsAccounts',id:acc.id,data:v})}catch(e){}}
+  syncing=false;['sync3','sync30','sync90'].forEach(k=>$(k).disabled=false);
+  if(queued){const d=queued,q=queuedQuiet;queued=0;queuedQuiet=true;sync(d,q);return}
+  load();
 }
 $('sync3').onclick=()=>sync(3);$('sync30').onclick=()=>sync(30);$('sync90').onclick=()=>sync(90);
 $('setClose').onclick=()=>$('dSet').close();

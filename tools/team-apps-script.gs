@@ -366,7 +366,7 @@ const SEED_TASKS = [
  * شغّل seedAdsAccounts مرة واحدة.
  * TikTok / Snapchat / Google: إدخال يدوي من الصفحة.
  */
-SCHEMA.adsAccounts = { sheet: 'الأكاونتات', cols: ['id', 'name', 'client', 'platform', 'type', 'adAccountId', 'currency', 'active', 'created'], owner: true };
+SCHEMA.adsAccounts = { sheet: 'الأكاونتات', cols: ['id', 'name', 'client', 'platform', 'type', 'adAccountId', 'currency', 'active', 'created', 'backfilled'], owner: true };
 SCHEMA.adsPerf = { sheet: 'الأداء', cols: ['id', 'date', 'platform', 'accountId', 'campaign', 'adset', 'ad', 'spend', 'messages', 'leads', 'orders', 'revenue', 'source', 'updated'] };
 SCHEMA.adsBookings = { sheet: 'الحجوزات', cols: ['id', 'date', 'accountId', 'campaign', 'bookings', 'attended', 'note', 'updated'] };
 ['spend', 'messages', 'leads', 'orders', 'revenue', 'bookings', 'attended'].forEach(c => NUM_COLS.push(c));

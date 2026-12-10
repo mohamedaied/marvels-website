@@ -5,6 +5,8 @@
  *    وامسح اللي في المحرر والصق الملف ده كله.
  * 2. غيّر TEAM_KEY لكلمة سر التيم، وOWNER_KEY لكلمة سرك إنت (هي اللي بتفتح صفحة «عملاء جدد»).
  *    خليهم طوال ومختلفين، ومتحطهمش في أي مكان عام.
+ *    من Project Settings فعّل «Show appsscript.json» وحط فيه نفس محتوى MANIFEST اللي تحت
+ *    (صلاحيات محدودة: الشيت ده بس + الملفات اللي السكريبت بيعملها — جوجل بيمنع الصلاحيات الكاملة).
  * 3. من فوق اختار الدالة importInitialData ← Run مرة واحدة، ووافق على الصلاحيات (Sheets + Drive).
  *    دي بتدخّل التيم والتاسكات الحالية.
  * 4. Deploy ← New deployment ← Web app:
@@ -105,13 +107,13 @@ function del_(name, id) {
   if (r > 0) sh.deleteRow(r);
 }
 
-function folder_() {
+function folderId_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('FOLDER_ID');
-  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
-  const f = DriveApp.createFolder(FOLDER_NAME);
-  props.setProperty('FOLDER_ID', f.getId());
-  return f;
+  if (id) { try { Drive.Files.get(id, { fields: 'id,trashed' }); return id; } catch (e) {} }
+  const f = Drive.Files.create({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }, null, { fields: 'id' });
+  props.setProperty('FOLDER_ID', f.id);
+  return f.id;
 }
 
 function doPost(e) {
@@ -146,9 +148,10 @@ function doPost(e) {
     if (!bytes.length) return json_({ ok: false, error: 'bad_request' });
     if (bytes.length > MAX_UPLOAD_MB * 1024 * 1024) return json_({ ok: false, error: 'too_big' });
     const name = String(b.name || 'file').replace(/[\\/]/g, '-').slice(0, 120);
-    const f = folder_().createFile(Utilities.newBlob(bytes, String(b.mime || 'application/octet-stream'), name));
-    try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (x) {}
-    return json_({ ok: true, url: f.getUrl(), name: f.getName(), mime: f.getMimeType() });
+    const mime = String(b.mime || 'application/octet-stream');
+    const f = Drive.Files.create({ name: name, parents: [folderId_()], mimeType: mime }, Utilities.newBlob(bytes, mime, name), { fields: 'id,name,mimeType,webViewLink' });
+    try { Drive.Permissions.create({ role: 'reader', type: 'anyone' }, f.id); } catch (x) {}
+    return json_({ ok: true, url: f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view'), name: f.name, mime: f.mimeType });
   }
 
   return json_({ ok: false, error: 'bad_request' });
@@ -163,14 +166,27 @@ function json_(o) {
 }
 
 /** شغّلها مرة واحدة بس — بتدخّل التيم والتاسكات الحالية لو الشيت فاضي. */
+function setupFolder() { Logger.log('فولدر المرفقات: https://drive.google.com/drive/folders/' + folderId_()); }
+
 function importInitialData() {
   if (read_('members').length || read_('tasks').length) { Logger.log('الشيت فيه بيانات بالفعل — ما دخلتش حاجة.'); return; }
   SEED_MEMBERS.forEach(m => write_('members', m.id, m));
   SEED_TASKS.forEach(t => write_('tasks', t.id, t));
   sheet_('prospects');
-  folder_();
+  folderId_();
   Logger.log('تمام: ' + SEED_MEMBERS.length + ' أعضاء و' + SEED_TASKS.length + ' تاسك.');
 }
+
+/* MANIFEST (appsscript.json):
+{
+  "timeZone": "Africa/Cairo",
+  "dependencies": { "enabledAdvancedServices": [{ "userSymbol": "Drive", "serviceId": "drive", "version": "v3" }] },
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": ["https://www.googleapis.com/auth/spreadsheets.currentonly", "https://www.googleapis.com/auth/drive.file"],
+  "webapp": { "executeAs": "USER_DEPLOYING", "access": "ANYONE_ANONYMOUS" }
+}
+*/
 
 const SEED_MEMBERS = [{"id": "m-ayed","name": "عايد","role": "Team lead","created": 1796464800001},{"id": "m-habiba","name": "حبيبة","role": "كونتنت كريتور","created": 1796464800002},{"id": "m-abdelrahman","name": "عبد الرحمن","role": "ديزاينر","created": 1796464800003},{"id": "m-islam","name": "إسلام","role": "ميديا باير","created": 1796464800004},{"id": "m-video","name": "فيديو إيديتور","role": "لسه هيتعين","created": 1796464800005},{"id": "m-social","name": "سوشيال ميديا","role": "لسه هيتعين","created": 1796464800006}];
 const SEED_TASKS = [

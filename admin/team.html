@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>تاسكات التيم — Marvels</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112..125,800..900&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: هادي ومحترف بهوية Marvels
+   IDEA: لوحة مواعيد التسليم — كل تاسك كارت له مسؤول وميعاد ومرفقات وسجل تعديلات
+   PICTURE: اللوحة نفسها (الأعمدة) تحت هيدر نيفي وأرقام كبيرة
+   COLOUR and TYPE: نيفي #12324A، برتقالي #F28C28 للأكشن والتعديلات، تيل #2B7A8A، أحمر للمتأخر بس؛ Archivo وIBM Plex Sans Arabic زي الموقع
+   LAYOUT: حافة يمين صارمة، أرقام ضخمة معلّقة، أعمدة بتتسحب أفقي على الموبايل */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0B1822);--ink:light-dark(#12324A,#E7EEF3);--mut:light-dark(#4A5D6B,#A3B5C2);--line:light-dark(#D6E0E6,#24405A);--card:light-dark(#F1F5F7,#122533);--red:light-dark(#C8341F,#FF7A66);--acc:light-dark(#F28C28,#F7A65A);--acc-ink:light-dark(#A9550A,#F7A65A);--navy:light-dark(#12324A,#0F2B40);--teal:light-dark(#2B7A8A,#6FCAD8)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.num{font-family:Archivo,"IBM Plex Sans Arabic",sans-serif;font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.btn.pri{background:var(--acc);color:#12324A;border-color:var(--acc);font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
+.wm{display:block;font-family:Archivo,sans-serif;font-weight:900;font-stretch:125%;font-size:13px;letter-spacing:.06em;color:#F7A65A;direction:ltr;text-align:start;margin-bottom:6px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.gate{position:fixed;inset:0;z-index:30;background:#12324A;color:#fff;display:grid;place-items:center;padding:20px}
+.gbox{width:min(420px,100%)}
+.gbox h2{margin:0 0 6px;font-size:32px;line-height:1.1}
+.gbox p{margin:0 0 18px;color:#B9CAD6}
+.gbox form{display:flex;gap:8px}
+.gbox input{flex:1;min-height:48px;border:1px solid #2C4C66;border-radius:8px;background:#0F2B40;color:#fff;padding:0 14px;font-size:16px}
+.gerr{color:#F7A65A;min-height:1.5em;margin-top:10px!important}
+</style>
+<div class="gate" id="gate">
+  <div class="gbox">
+    <span class="wm" dir="ltr">MARVELS</span>
+    <h2>لوحة تاسكات التيم</h2>
+    <p>الصفحة دي للتيم بس. اكتب كلمة السر عشان تدخل.</p>
+    <form id="gForm"><input id="gPass" type="password" autocomplete="current-password" placeholder="كلمة السر" aria-label="كلمة السر"><button class="btn pri" id="gBtn">دخول</button></form>
+    <p class="gerr" id="gErr" role="alert"></p>
+  </div>
+</div>
+
+<style>
+header{background:var(--navy);color:#fff;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:700}
+.sub{margin:4px 0 0;color:#B9CAD6;font-size:14px}
+#mode.warn{color:#F7A65A}
+header .btn{background:transparent;color:#fff;border-color:#2C4C66}
+header .btn.pri{background:#F28C28;color:#12324A;border-color:#F28C28}
+</style>
+<header class="band">
+  <div>
+    <span class="wm" dir="ltr">MARVELS</span>
+    <h1>تاسكات التيم</h1>
+    <p class="sub"><span id="today"></span> · <span id="mode">بيحمّل…</span></p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="teamBtn">التيم</button>
+    <button class="btn" id="outBtn">خروج</button>
+    <button class="btn pri" id="addBtn">+ تاسك جديد</button>
+  </div>
+</header>
+
+<style>
+.tabs{display:flex;gap:4px;padding-top:0;padding-bottom:0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;text-decoration:none;color:var(--mut);font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--acc)}
+.tabs .c{font-family:Archivo,sans-serif;font-weight:800;font-size:14px}
+</style>
+<nav class="band tabs" aria-label="الصفحات"><a href="#team" id="tTeam">لوحة التيم</a><a href="#pitch" id="tPitch" hidden>عملاء جدد <span class="c" id="pCount"></span></a></nav>
+
+<div id="teamView">
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-top:0;padding-bottom:8px}
+.stat{border-top:3px solid var(--ink);padding:10px 0 4px;padding-inline-end:12px}
+.stat b{display:block;font-size:clamp(40px,7vw,76px);line-height:1}
+.stat span{font-size:14px;color:var(--mut)}
+.stat.alert b{color:var(--red)}
+.stat.edit b{color:var(--acc-ink)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}}
+</style>
+<section class="band stats" aria-label="ملخص">
+  <div class="stat"><b class="num" id="sOpen">0</b><span>مفتوح</span></div>
+  <div class="stat" id="sOverWrap"><b class="num" id="sOver">0</b><span>متأخر</span></div>
+  <div class="stat" id="sEditWrap"><b class="num" id="sEdit">0</b><span>عليه تعديل</span></div>
+  <div class="stat"><b class="num" id="sDone">0</b><span>خلص آخر ٧ أيام</span></div>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1 1 320px}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.chip[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip .c{font-family:Archivo,sans-serif;font-weight:800;margin-inline-start:6px;opacity:.7}
+.bar input,.bar select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px;font-size:16px}
+.bar input{width:200px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+@media(max-width:600px){.bar input{flex:1 1 140px;width:auto}}
+</style>
+<nav class="band bar" aria-label="فلاتر">
+  <div class="chips" id="people"></div>
+  <input id="q" type="search" placeholder="دوّر على تاسك…" aria-label="بحث">
+  <select id="fClient" aria-label="العميل"><option value="">كل العملاء</option></select>
+  <div class="seg" role="group" aria-label="طريقة العرض"><button id="vBoard" aria-pressed="true">لوحة</button><button id="vList" aria-pressed="false">قائمة</button></div>
+</nav>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start}
+.col{background:var(--card);border-radius:12px;padding:10px;min-height:200px}
+.col.over{outline:2px dashed var(--acc)}
+.col h2{margin:2px 4px 10px;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
+.col h2 .num{font-size:22px}
+.col[data-col=edits] h2{color:var(--acc-ink)}
+.task{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:transform .15s}
+.task:hover{transform:translateY(-1px)}
+.task .t{font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.task.done .t{color:var(--mut)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:13px;color:var(--mut)}
+.who{color:var(--ink);font-weight:500}
+.due{white-space:nowrap}.due.late{color:var(--red);font-weight:700}.due.now{color:var(--ink);font-weight:700}
+.tag{white-space:nowrap;border-radius:4px;padding:0 6px;background:var(--card);color:var(--ink)}
+.tag.ed{background:var(--acc);color:#12324A;font-weight:700}
+.pr{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.pr.high{background:var(--acc)}.pr.mid{background:var(--teal)}.pr.low{background:var(--line);border:1px solid var(--mut)}
+.mv{display:flex;gap:6px;margin-top:8px}
+.mv button{flex:1;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:13px}
+.empty{color:var(--mut);font-size:14px;text-align:center;padding:24px 8px}
+@media(max-width:1000px){.board{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.col{flex:0 0 min(80vw,300px);scroll-snap-align:start}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-weight:500;color:var(--mut);font-size:13px;border-bottom:2px solid var(--ink);padding:8px}
+td{border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--card)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<main class="band" id="view" aria-live="polite"><p class="empty">بيحمّل التاسكات…</p></main>
+
+<style>
+.load h2{margin:0 0 4px;font-size:22px}
+.load .lead{margin:0 0 16px;color:var(--mut);font-size:14px}
+.lrow{display:grid;grid-template-columns:10em minmax(0,1fr) 4em;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.track{height:14px;background:var(--card);border-radius:3px;display:flex;overflow:hidden}
+.track i{display:block;height:100%}.track .o{background:var(--red)}.track .n{background:var(--teal)}
+.lrow .num{text-align:end;font-size:18px}
+.me-tag{font-size:12px;background:var(--acc);color:#12324A;border-radius:4px;padding:1px 6px;margin-inline-start:6px}
+@media(max-width:520px){.lrow{grid-template-columns:6.5em minmax(0,1fr) 3em}}
+</style>
+<section class="band load" style="border-top:1px solid var(--line)">
+  <h2>ضغط الشغل على التيم</h2>
+  <p class="lead">التاسكات المفتوحة لكل عضو — <span style="color:var(--red)">الأحمر</span> متأخر</p>
+  <div id="load"></div>
+</section>
+</div>
+
+<style>
+.pboard{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:1000px){.pboard{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.pboard .col{flex:0 0 min(78vw,280px);scroll-snap-align:start}}
+.pcard .prog{height:4px;background:var(--card);border-radius:2px;margin-top:10px;overflow:hidden}
+.pcard .prog i{display:block;height:100%;background:var(--teal)}
+.ptr{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);min-height:44px}
+.ptr input{width:20px;height:20px;accent-color:var(--teal);flex:none}
+.ptr .tt{flex:1;overflow-wrap:anywhere}
+.ptr.dn .tt{text-decoration:line-through;color:var(--mut)}
+.ptr button{border:0;background:none;color:var(--mut);min-height:36px;min-width:36px;font-size:18px}
+</style>
+<div id="pitchView" hidden>
+<section class="band stats" aria-label="ملخص العملاء الجدد">
+  <div class="stat"><b class="num" id="pAct">0</b><span>عميل محتمل شغالين عليه</span></div>
+  <div class="stat"><b class="num" id="pOpen">0</b><span>تاسك مفتوح</span></div>
+  <div class="stat" id="pOverWrap"><b class="num" id="pOver">0</b><span>متأخر</span></div>
+  <div class="stat"><b class="num" id="pWon">0</b><span>اتعقد</span></div>
+</section>
+<main class="band" style="padding-top:8px">
+  <p style="margin:0 0 14px;color:var(--mut);font-size:14px;max-width:62ch">العملاء اللي لسه ما اتعقدش معاهم. الصفحة دي بتظهر بكلمة السر بتاعتك إنت بس، والتيم مش بيشوفها. لما تحوّل عميل لـ«اتعقد» بيتضاف لقائمة العملاء في لوحة التيم.</p>
+  <div id="pboard"><p class="empty">بيحمّل…</p></div>
+</main>
+</div>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(600px,94vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(11,24,34,.55)}
+.dlg{padding:20px}
+.dlg h3{margin:0 0 14px;font-size:20px}
+.dlg h4{margin:18px 0 6px;font-size:15px;padding-top:12px;border-top:1px solid var(--line)}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label,.lh{font-size:13px;color:var(--mut)}
+.lh{display:flex;justify-content:space-between;gap:8px}
+.lh a{color:var(--teal);font-weight:500;text-decoration:none}
+.f input,.f select,.f textarea,.in{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px;font-size:16px;width:100%}
+.f textarea{min-height:76px;resize:vertical}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media(max-width:480px){.g2{grid-template-columns:1fr}}
+.acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 16px;border-top:1px solid var(--line)}
+#fTask{padding-bottom:0}
+.frow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.frow a{flex:1;color:var(--ink);overflow-wrap:anywhere}
+.frow span.n{flex:1;overflow-wrap:anywhere}
+.fk{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--card);white-space:nowrap}
+.frow button{border:0;background:none;color:var(--mut);min-height:36px;min-width:36px;font-size:18px}
+.up{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px dashed var(--teal);border-radius:8px;color:var(--teal);font-weight:500;cursor:pointer;font-size:14px}
+.ups{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hint{font-size:12px;color:var(--mut);margin:6px 0 0}
+.edrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.edrow input{width:20px;height:20px;accent-color:var(--teal);margin-top:2px}
+.edrow .et{overflow-wrap:anywhere}
+.edrow.dn .et{text-decoration:line-through;color:var(--mut)}
+.edrow .em{grid-column:2;font-size:12px;color:var(--mut)}
+.edadd{display:grid;gap:8px;margin-top:10px;background:var(--card);padding:10px;border-radius:10px}
+.edadd .r{display:flex;gap:8px;flex-wrap:wrap}
+.edadd .r input{flex:1 1 150px}
+.mem{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.mem button{min-height:36px;border:0;background:none;color:var(--red)}
+.toast{position:fixed;bottom:20px;inset-inline-start:50%;transform:translateX(50%);background:#12324A;color:#fff;padding:10px 16px;border-radius:10px;display:none;gap:14px;align-items:center;z-index:40;font-size:15px;max-width:92vw}
+.toast button{background:none;border:0;color:#F7A65A;font-weight:700;min-height:36px}
+</style>
+<dialog id="dTask"><form class="dlg" id="fTask" method="dialog">
+  <h3 id="dTitle">تاسك جديد</h3>
+  <div class="f"><label for="iT">التاسك</label><input id="iT" required maxlength="200" placeholder="مثلاً: تصميم بوست عرض رأس السنة"></div>
+  <div class="g2">
+    <div class="f"><label for="iA">المسؤول</label><select id="iA"></select></div>
+    <div class="f"><label for="iC">العميل</label><input id="iC" list="clients" maxlength="60"></div>
+    <div class="f"><label for="iP">الأولوية</label><select id="iP"><option value="high">عاجل</option><option value="mid" selected>عادي</option><option value="low">مش مستعجل</option></select></div>
+    <div class="f"><label for="iD">ميعاد التسليم</label><input id="iD" type="date"></div>
+    <div class="f"><label for="iS">الحالة</label><select id="iS"></select></div>
+  </div>
+  <div class="f"><label for="iN">التفاصيل / البريف</label><textarea id="iN" maxlength="3000"></textarea></div>
+
+  <h4>الروابط</h4>
+  <div class="f"><div class="lh"><label for="iRL">لينك الريفرنس</label><a id="oRL" target="_blank" rel="noopener noreferrer" hidden>فتح ↗</a></div><input id="iRL" type="url" inputmode="url" placeholder="https://drive.google.com/…"></div>
+  <div class="f"><div class="lh"><label for="iCL">لينك الكونتنت</label><a id="oCL" target="_blank" rel="noopener noreferrer" hidden>فتح ↗</a></div><input id="iCL" type="url" inputmode="url" placeholder="https://docs.google.com/…"></div>
+  <div class="f"><div class="lh"><label for="iVL">لينك الشغل الخلصان (فيجوال / فيديو)</label><a id="oVL" target="_blank" rel="noopener noreferrer" hidden>فتح ↗</a></div><input id="iVL" type="url" inputmode="url" placeholder="https://drive.google.com/…"></div>
+
+  <h4>المرفقات</h4>
+  <div id="fList"></div>
+  <div class="ups">
+    <label class="up">+ ارفع ريفرنس<input id="iFR" type="file" multiple accept="image/*,video/*,application/pdf" hidden></label>
+    <label class="up">+ ارفع الشغل الخلصان<input id="iFW" type="file" multiple accept="image/*,video/*,application/pdf" hidden></label>
+  </div>
+  <p class="hint">صور أو فيديو أو PDF لحد 25 ميجا للملف، وبتتحفظ على درايف Marvels. الفيديوهات الأكبر ارفعها على درايف وحط لينكها في الروابط فوق.</p>
+
+  <div id="edSec" hidden>
+    <h4>التعديلات</h4>
+    <div id="edList"></div>
+    <div class="edadd">
+      <textarea id="iEN" class="in" maxlength="1500" placeholder="اكتب التعديل المطلوب…" aria-label="التعديل المطلوب" style="min-height:64px"></textarea>
+      <div class="r"><input id="iED" class="in" type="date" aria-label="ميعاد استلام التعديل"><button type="button" class="btn pri" id="edAdd">طلب تعديل</button></div>
+      <p class="hint" style="margin:0">التاسك بيتنقل لعمود «تعديلات» وميعاد التعديل بيبقى هو ميعاد التسليم لحد ما يخلص.</p>
+    </div>
+  </div>
+
+  <div class="acts"><button type="button" class="btn" id="delBtn" style="color:var(--red)">مسح</button>
+    <span style="display:flex;gap:8px"><button type="button" class="btn" id="cancelBtn">إلغاء</button><button class="btn pri" id="saveBtn">حفظ</button></span></div>
+</form></dialog>
+<datalist id="clients"></datalist>
+
+<dialog id="dTeam"><div class="dlg">
+  <h3>أعضاء التيم</h3>
+  <p style="margin:-6px 0 12px;color:var(--mut);font-size:14px">اختار اسمك على إنه «أنا» عشان فلتر «تاسكاتي» يشتغل على الجهاز ده.</p>
+  <div id="memList"></div>
+  <form id="fMem" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><input id="iM" class="in" maxlength="40" placeholder="اسم عضو جديد" aria-label="اسم العضو" style="flex:1 1 140px;width:auto"><input id="iMR" class="in" maxlength="40" placeholder="الدور" aria-label="الدور" style="flex:1 1 110px;width:auto"><button class="btn pri">إضافة</button></form>
+  <div class="acts" style="justify-content:flex-end;position:static"><button class="btn" id="closeTeam">تمام</button></div>
+</div></dialog>
+
+<dialog id="dPros"><div class="dlg">
+  <h3 id="pTitle">عميل محتمل جديد</h3>
+  <div class="f"><label for="iPN">اسم العميل</label><input id="iPN" maxlength="60" placeholder="مثلاً: عيادات النور"></div>
+  <div class="g2">
+    <div class="f"><label for="iPS">المرحلة</label><select id="iPS"></select></div>
+    <div class="f"><label for="iPC">التواصل</label><input id="iPC" maxlength="80" placeholder="الاسم أو الرقم"></div>
+  </div>
+  <div class="f"><label for="iPNo">ملاحظات</label><textarea id="iPNo" maxlength="2000" placeholder="المجال، البادجت المتوقع، المطلوب…"></textarea></div>
+  <h4>التاسكات</h4>
+  <div id="ptList"></div>
+  <form id="fPT" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <input id="iPT" class="in" maxlength="160" placeholder="تاسك جديد: مثلاً تجهيز البروبوزال" aria-label="تاسك جديد" style="flex:1 1 200px;width:auto">
+    <input id="iPD" class="in" type="date" aria-label="ميعاد التسليم" style="width:auto">
+    <button class="btn pri">إضافة</button>
+  </form>
+  <p id="pHint" style="color:var(--red);font-size:13px;margin:6px 0 0;display:none">اكتب اسم العميل الأول عشان يتحفظ.</p>
+  <div class="acts" style="position:static"><button type="button" class="btn" id="pDel" style="color:var(--red)">مسح العميل</button><button type="button" class="btn pri" id="pClose">تمام</button></div>
+</div></dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undoBtn">تراجع</button></div>
+
+<script>
+{
+const API="__TEAM_URL__";
+const ST=[['todo','جديد'],['doing','شغال'],['review','مراجعة'],['edits','تعديلات'],['done','خلص']];
+const PR={high:0,mid:1,low:2};
+const CLIENTS=['السلام الدولي','داون تاون','نيويو','كلين','لينك سوليوشن','إيت رايت','درة القاضي','طيبة','محمود أفندي','فاير','بينك مي'];
+const PS=[['plan','بنعمل بلان'],['proposal','بروبوزال'],['waiting','مستنيين رد'],['won','اتعقد'],['lost','ما تمش']];
+const MAXMB=25;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\/[^\s]+$/i.test(String(u||'').trim())?String(u).trim():'';
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=s=>parseD(s).toLocaleDateString('ar-EG',{day:'numeric',month:'short'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let tasks=[],members=[],pros=[],store=null,pstore=null;
+let ui={who:ls.get('mv.who','all'),q:'',client:'',view:ls.get('mv.view','board'),me:ls.get('mv.me','')};
+let editing=null,undoFn=null,toastT=0,draft=null,view='team',tFiles=[],tEdits=[],uploading=0;
+let KEY=ls.get('mv.team.key',''),ROLE=null,pending=0;
+const D={members:{},tasks:{},prospects:{}},subs={};
+
+$('today').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+$('iS').innerHTML=ST.map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('iPS').innerHTML=PS.map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+
+/* ---------- الاتصال بالشيت ---------- */
+function setMode(t,warn){const m=$('mode');m.textContent=t;m.className=warn?'warn':''}
+const emit=c=>(subs[c]||[]).forEach(cb=>cb(Object.values(D[c])));
+async function call(body){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:KEY,...body})});
+  const j=await r.json();
+  if(!j.ok){const e=new Error(j.error||'failed');e.code=j.error;throw e}
+  return j;
+}
+const apiStore={
+  sub(c,cb){(subs[c]=subs[c]||[]).push(cb);cb(Object.values(D[c]))},
+  async set(c,id,v){D[c][id]={id,...v};emit(c);pending++;
+    try{await call({action:'set',col:c,id,data:v})}catch(e){pending--;showToast(e.code==='unauthorized'?'مش مسموح':'ما اتحفظش — اتأكد من النت وجرب تاني',false);refresh();return}
+    pending--},
+  async del(c,id){delete D[c][id];emit(c);pending++;
+    try{await call({action:'del',col:c,id})}catch(e){pending--;showToast('ما اتمسحش — جرب تاني',false);refresh();return}
+    pending--}
+};
+function apply(j){
+  ROLE=j.role;
+  for(const c of ['members','tasks','prospects']){D[c]={};(j[c]||[]).forEach(o=>{if(o&&o.id)D[c][String(o.id)]={...o,id:String(o.id)}})}
+  $('tPitch').hidden=ROLE!=='owner';
+  if(ROLE!=='owner'&&location.hash==='#pitch')location.hash='#team';
+  emit('members');emit('tasks');emit('prospects');
+}
+async function refresh(){
+  if(pending||!KEY)return;
+  try{const j=await call({action:'load'});if(pending)return;apply(j);
+    setMode('متزامن · آخر تحديث '+new Date().toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}),false)}
+  catch(e){if(e.code==='unauthorized')logout('كلمة السر اتغيرت — ادخل تاني');else setMode('مش قادر أوصل للشيت — هحاول تاني',true)}
+}
+function logout(msg){KEY='';ls.set('mv.team.key','');ROLE=null;$('gate').hidden=false;$('gErr').textContent=msg||'';$('gPass').value='';try{$('gPass').focus()}catch(e){}}
+$('gForm').addEventListener('submit',async e=>{e.preventDefault();const k=$('gPass').value.trim();if(!k)return;
+  $('gBtn').disabled=true;$('gErr').textContent='';KEY=k;
+  try{const j=await call({action:'load'});ls.set('mv.team.key',k);apply(j);$('gate').hidden=true;setMode('متزامن',false);route()}
+  catch(err){KEY='';$('gErr').textContent=err.code==='unauthorized'?'كلمة السر غلط':'مش قادر أوصل للشيت — اتأكد من النت'}
+  $('gBtn').disabled=false});
+$('outBtn').onclick=()=>logout('');
+
+/* ---------- مساعدات التاسك ---------- */
+const name=id=>{const m=members.find(x=>x.id===id);return m?m.name:'من غير مسؤول'};
+const openEdits=t=>(Array.isArray(t.edits)?t.edits:[]).filter(e=>!e.done);
+function effDue(t){
+  if(t.status==='edits'){const o=openEdits(t).map(e=>e.due).filter(Boolean).sort();if(o[0])return o[0]}
+  return t.due||'';
+}
+function dueInfo(t){
+  const due=effDue(t);if(!due)return{cls:'',txt:''};
+  const td=today();
+  if(t.status!=='done'&&due<td){const n=Math.round((parseD(td)-parseD(due))/864e5);return{cls:'late',txt:'متأخر '+n+' يوم'}}
+  if(due===td)return{cls:'now',txt:'النهارده'};
+  return{cls:'',txt:fmtD(due)};
+}
+function filtered(){
+  const q=ui.q.trim().toLowerCase();
+  return tasks.filter(t=>{
+    if(ui.who==='me'){if(!ui.me||t.assignee!==ui.me)return false}
+    else if(ui.who==='none'){if(members.some(m=>m.id===t.assignee))return false}
+    else if(ui.who!=='all'&&t.assignee!==ui.who)return false;
+    if(ui.client&&t.client!==ui.client)return false;
+    if(q&&!((t.title||'')+' '+(t.client||'')+' '+(t.notes||'')).toLowerCase().includes(q))return false;
+    return true;
+  }).sort((a,b)=>(PR[a.priority]??1)-(PR[b.priority]??1)||(effDue(a)||'9999').localeCompare(effDue(b)||'9999'));
+}
+
+function render(){
+  const td=today(),wk=Date.now()-7*864e5;
+  const open=tasks.filter(t=>t.status!=='done');
+  const over=open.filter(t=>{const d=effDue(t);return d&&d<td}).length;
+  const ed=tasks.filter(t=>t.status==='edits').length;
+  $('sOpen').textContent=open.length;$('sOver').textContent=over;$('sOverWrap').className='stat'+(over?' alert':'');
+  $('sEdit').textContent=ed;$('sEditWrap').className='stat'+(ed?' edit':'');
+  $('sDone').textContent=tasks.filter(t=>t.status==='done'&&Number(t.doneAt||0)>=wk).length;
+
+  const cnt=id=>open.filter(t=>t.assignee===id).length;
+  const unN=open.filter(t=>!members.some(m=>m.id===t.assignee)).length;
+  const chips=[['all','الكل',open.length],['me','تاسكاتي',ui.me?cnt(ui.me):0],...members.map(m=>[m.id,m.name,cnt(m.id)])];
+  if(unN)chips.push(['none','من غير مسؤول',unN]);
+  if(ui.who!=='all'&&ui.who!=='me'&&ui.who!=='none'&&members.length&&!members.some(m=>m.id===ui.who))ui.who='all';
+  $('people').innerHTML=chips.map(([k,v,c])=>`<button class="chip" data-who="${esc(k)}" aria-pressed="${ui.who===k}">${esc(v)}<span class="c">${c}</span></button>`).join('');
+
+  const cl=[...new Set([...CLIENTS,...pros.filter(p=>p.stage==='won').map(p=>p.name),...tasks.map(t=>t.client).filter(Boolean)])];
+  $('clients').innerHTML=cl.map(c=>`<option value="${esc(c)}">`).join('');
+  $('fClient').innerHTML='<option value="">كل العملاء</option>'+cl.map(c=>`<option value="${esc(c)}"${c===ui.client?' selected':''}>${esc(c)}</option>`).join('');
+  $('vBoard').setAttribute('aria-pressed',ui.view==='board');$('vList').setAttribute('aria-pressed',ui.view==='list');
+
+  const list=filtered(),v=$('view');
+  if(!tasks.length){
+    v.innerHTML=`<div class="empty" style="padding:48px 8px"><p style="font-size:18px;color:var(--ink);margin:0 0 6px">مفيش تاسكات لسه</p><p style="margin:0 0 16px">${members.length?'ابدأ بأول تاسك وحدد مسؤوله وميعاده.':'ضيف أعضاء التيم الأول، وبعدها التاسكات.'}</p><button class="btn pri" data-act="${members.length?'add':'team'}">${members.length?'+ تاسك جديد':'ضيف التيم'}</button></div>`;
+  }else if(ui.view==='board'){
+    v.innerHTML='<div class="board">'+ST.map(([k,lab],i)=>{
+      const items=list.filter(t=>(t.status||'todo')===k);
+      return`<section class="col" data-col="${k}"><h2>${lab}<span class="num">${items.length}</span></h2>${items.map(t=>card(t,i)).join('')||'<p class="empty">فاضي</p>'}</section>`}).join('')+'</div>';
+  }else{
+    v.innerHTML=list.length?`<div class="scroll"><table class="stack"><thead><tr><th>التاسك</th><th>المسؤول</th><th>العميل</th><th>الحالة</th><th>التسليم</th></tr></thead><tbody>${list.map(t=>{const d=dueInfo(t);const ne=openEdits(t).length;return`<tr class="row" data-id="${esc(t.id)}"><td><span class="pr ${esc(t.priority||'mid')}"></span>${esc(t.title)}</td><td>${esc(name(t.assignee))}</td><td>${esc(t.client)}</td><td>${esc((ST.find(s=>s[0]===t.status)||ST[0])[1])}${ne?` <span class="tag ed">تعديل ${ne}</span>`:''}</td><td><span class="due ${d.cls}">${esc(d.txt)}</span></td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">مفيش تاسكات بالفلتر ده</p>';
+  }
+
+  const rows=members.map(m=>{const o=open.filter(t=>t.assignee===m.id);return{m,n:o.length,late:o.filter(t=>{const d=effDue(t);return d&&d<td}).length}});
+  if(unN)rows.push({m:{name:'من غير مسؤول'},n:unN,late:0});
+  const mx=Math.max(1,...rows.map(r=>r.n));
+  $('load').innerHTML=rows.length?rows.sort((a,b)=>b.n-a.n).map(r=>`<div class="lrow"><span>${esc(r.m.name)}${r.m.id&&r.m.id===ui.me?'<span class="me-tag">أنا</span>':''}</span><div class="track"><i class="o" style="width:${r.late/mx*100}%"></i><i class="n" style="width:${(r.n-r.late)/mx*100}%"></i></div><span class="num">${r.n}</span></div>`).join(''):'<p class="empty">ضيف أعضاء التيم عشان تشوف توزيع الشغل.</p>';
+}
+function card(t,i){
+  const d=dueInfo(t),ne=openEdits(t).length,te=(Array.isArray(t.edits)?t.edits:[]).length;
+  const nl=[t.refLink,t.contentLink,t.visualLink].filter(safeUrl).length,files=Array.isArray(t.files)?t.files:[];
+  const work=!!safeUrl(t.visualLink)||files.some(f=>f.kind==='work');
+  return`<article class="task${t.status==='done'?' done':''}" draggable="true" data-id="${esc(t.id)}" tabindex="0">
+  <div class="t"><span class="pr ${esc(t.priority||'mid')}"></span>${esc(t.title)}</div>
+  <div class="meta"><span class="who">${esc(name(t.assignee))}</span>${t.client?`<span>${esc(t.client)}</span>`:''}${d.txt?`<span class="due ${d.cls}">${ne?'تعديل: ':''}${esc(d.txt)}</span>`:''}</div>
+  ${(ne||te||nl||files.length||work)?`<div class="meta">${ne?`<span class="tag ed">تعديل ${ne}</span>`:te?`<span class="tag">${te} تعديل اتعمل</span>`:''}${work?'<span class="tag">الشغل مرفوع</span>':''}${nl?`<span>روابط ${nl}</span>`:''}${files.length?`<span>مرفقات ${files.length}</span>`:''}</div>`:''}
+  <div class="mv">${i>0?`<button data-mv="-1" aria-label="رجّع خطوة">→ ${ST[i-1][1]}</button>`:''}${i<ST.length-1?`<button data-mv="1" aria-label="قدّم خطوة">${ST[i+1][1]} ←</button>`:''}</div></article>`;
+}
+
+function stripId(o){const v={...o};delete v.id;return v}
+function setStatus(t,s){
+  if(s==='edits'&&!openEdits(t).length){openTask(t,true);return}
+  const v=stripId({...t,status:s,doneAt:s==='done'?(t.status==='done'?t.doneAt:Date.now()):null});
+  store.set('tasks',t.id,v);
+}
+
+/* ---------- نافذة التاسك ---------- */
+const LNK=[['iRL','oRL','refLink'],['iCL','oCL','contentLink'],['iVL','oVL','visualLink']];
+function syncOpen(){LNK.forEach(([i,o])=>{const u=safeUrl($(i).value);const a=$(o);if(u){a.href=u;a.hidden=false}else{a.hidden=true;a.removeAttribute('href')}})}
+LNK.forEach(([i])=>$(i).addEventListener('input',syncOpen));
+function renderFiles(){
+  const row=(f,i)=>{const u=safeUrl(f.url);const m=f.mime||'';const k=m.startsWith('image/')?'صورة':m.startsWith('video/')?'فيديو':'ملف';
+    return`<div class="frow"><span class="fk">${f.kind==='work'?'شغل خلصان':'ريفرنس'} · ${k}</span>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(f.name)}</a>`:`<span class="n">${esc(f.name)}</span>`}<button type="button" data-fx="${i}" aria-label="شيل المرفق">×</button></div>`};
+  $('fList').innerHTML=tFiles.map(row).join('')+(uploading?`<div class="frow"><span class="fk">بيرفع</span><span class="n">${uploading} ملف… متقفلش النافذة</span></div>`:'');
+}
+$('fList').addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.fx;if(i==null)return;tFiles.splice(Number(i),1);renderFiles()});
+async function uploadFiles(list,kind){
+  for(const f of list){
+    if(f.size>MAXMB*1024*1024){showToast('«'+f.name+'» أكبر من '+MAXMB+' ميجا — ارفعه على درايف وحط اللينك',false);continue}
+    uploading++;renderFiles();$('saveBtn').disabled=true;
+    try{
+      const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(f)});
+      const j=await call({action:'upload',name:f.name,mime:f.type||'application/octet-stream',data:b64});
+      tFiles.push({name:j.name||f.name,url:j.url,mime:j.mime||f.type,kind,by:ui.me||'',at:Date.now()});
+    }catch(err){showToast('الرفع فشل: '+f.name+(err.code==='too_big'?' (كبير)':''),false)}
+    uploading--;renderFiles();if(!uploading)$('saveBtn').disabled=false;
+  }
+}
+$('iFR').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';uploadFiles(l,'ref')});
+$('iFW').addEventListener('change',e=>{const l=[...e.target.files];e.target.value='';uploadFiles(l,'work')});
+
+function renderEdits(){
+  $('edList').innerHTML=tEdits.length?tEdits.map((e,i)=>{const late=!e.done&&e.due&&e.due<today();
+    return`<div class="edrow${e.done?' dn':''}"><input type="checkbox" data-ei="${i}"${e.done?' checked':''} aria-label="التعديل خلص"><span class="et">${esc(e.note)}</span><span class="em">اتطلب ${e.at?esc(new Date(e.at).toLocaleDateString('ar-EG',{day:'numeric',month:'short'})):''}${e.due?` · الاستلام <b style="color:${late?'var(--red)':'inherit'}">${esc(fmtD(e.due))}</b>`:''}${e.done&&e.doneAt?` · اتسلم ${esc(new Date(e.doneAt).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}))}`:''}</span></div>`}).join(''):'<p class="empty" style="padding:8px">مفيش تعديلات على التاسك ده.</p>';
+}
+$('edList').addEventListener('change',e=>{const i=e.target.dataset.ei;if(i==null)return;const ed=tEdits[Number(i)];ed.done=e.target.checked;ed.doneAt=ed.done?Date.now():null;
+  if(!tEdits.some(x=>!x.done)&&$('iS').value==='edits')$('iS').value='review';
+  if(tEdits.some(x=>!x.done))$('iS').value='edits';
+  renderEdits();saveTask(false)});
+$('edAdd').onclick=()=>{const n=$('iEN').value.trim();if(!n){$('iEN').focus();return}
+  tEdits.push({id:uid(),note:n,due:$('iED').value,done:false,at:Date.now(),by:ui.me||''});
+  $('iEN').value='';$('iED').value='';$('iS').value='edits';renderEdits();saveTask(false);showToast('اتسجل التعديل واتنقل التاسك لعمود «تعديلات»',false)};
+
+function openTask(t,focusEdit){
+  if(!members.length){openTeam();return}
+  editing=t||null;
+  $('dTitle').textContent=t?'التاسك':'تاسك جديد';
+  $('iA').innerHTML=members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}${m.role?' — '+esc(m.role):''}</option>`).join('')+'<option value="">من غير مسؤول</option>';
+  $('iT').value=t?t.title:'';
+  $('iA').value=t?(members.some(m=>m.id===t.assignee)?t.assignee:''):(ui.who==='none'?'':ui.who!=='all'&&ui.who!=='me'?ui.who:(ui.me||members[0].id));
+  $('iC').value=t?(t.client||''):(ui.client||'');
+  $('iP').value=t?(t.priority||'mid'):'mid';
+  $('iD').value=t?(t.due||''):'';
+  $('iS').value=t?(t.status||'todo'):'todo';
+  $('iN').value=t?(t.notes||''):'';
+  $('iRL').value=t?(t.refLink||''):'';$('iCL').value=t?(t.contentLink||''):'';$('iVL').value=t?(t.visualLink||''):'';
+  tFiles=t&&Array.isArray(t.files)?t.files.map(x=>({...x})):[];
+  tEdits=t&&Array.isArray(t.edits)?t.edits.map(x=>({...x})):[];
+  $('edSec').hidden=!t;$('iEN').value='';$('iED').value='';
+  $('delBtn').style.visibility=t?'visible':'hidden';
+  syncOpen();renderFiles();renderEdits();
+  $('dTask').showModal();
+  if(focusEdit){$('iEN').focus();$('edSec').scrollIntoView({block:'center'})}else if(!t)$('iT').focus();
+}
+function saveTask(close){
+  const title=$('iT').value.trim();if(!title){$('iT').focus();return false}
+  if(uploading){showToast('استنى الرفع يخلص',false);return false}
+  const s=$('iS').value,prev=editing||{};
+  const id=editing?editing.id:uid();
+  const v={title,assignee:$('iA').value,client:$('iC').value.trim(),priority:$('iP').value,due:$('iD').value,status:s,notes:$('iN').value.trim(),
+    refLink:safeUrl($('iRL').value),contentLink:safeUrl($('iCL').value),visualLink:safeUrl($('iVL').value),
+    files:tFiles,edits:tEdits,created:prev.created||Date.now(),doneAt:s==='done'?(prev.status==='done'?prev.doneAt:Date.now()):null};
+  store.set('tasks',id,v);
+  editing={id,...v};$('edSec').hidden=false;$('delBtn').style.visibility='visible';
+  if(close)$('dTask').close();
+  return true;
+}
+$('fTask').addEventListener('submit',e=>{e.preventDefault();saveTask(true)});
+$('delBtn').onclick=()=>{if(!editing)return;const t=editing;undoFn=()=>store.set('tasks',t.id,stripId(t));store.del('tasks',t.id);$('dTask').close();showToast('اتمسح التاسك',true)};
+$('cancelBtn').onclick=()=>$('dTask').close();
+function showToast(msg,undo){$('toastMsg').textContent=msg;$('undoBtn').style.display=undo?'':'none';$('toast').style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',5000)}
+$('undoBtn').onclick=()=>{if(undoFn){undoFn();undoFn=null}$('toast').style.display='none'};
+
+/* ---------- التيم ---------- */
+function openTeam(){renderTeam();$('dTeam').showModal()}
+function renderTeam(){
+  $('memList').innerHTML=members.length?members.map(m=>`<div class="mem"><label style="display:flex;gap:8px;align-items:center;min-height:36px;flex-wrap:wrap"><input type="radio" name="me" value="${esc(m.id)}"${m.id===ui.me?' checked':''}> ${esc(m.name)}${m.role?`<span style="color:var(--mut);font-size:13px">${esc(m.role)}</span>`:''}</label><button data-rm="${esc(m.id)}">شيل</button></div>`).join(''):'<p class="empty">لسه مفيش أعضاء — ابدأ باسمك.</p>';
+}
+$('fMem').addEventListener('submit',e=>{e.preventDefault();const n=$('iM').value.trim();if(!n)return;const id=uid();store.set('members',id,{name:n,role:$('iMR').value.trim(),created:Date.now()});if(!ui.me){ui.me=id;ls.set('mv.me',id)}$('iM').value='';$('iMR').value='';renderTeam()});
+$('memList').addEventListener('change',e=>{if(e.target.name==='me'){ui.me=e.target.value;ls.set('mv.me',ui.me);render()}});
+$('memList').addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.rm;if(!id)return;
+  if(tasks.some(t=>t.assignee===id&&t.status!=='done')){showToast('العضو ده عليه تاسكات مفتوحة — حوّلها لحد تاني الأول',false);return}
+  store.del('members',id);renderTeam()});
+$('closeTeam').onclick=()=>{$('dTeam').close();render()};
+$('teamBtn').onclick=openTeam;$('addBtn').onclick=()=>view==='pitch'?openPros():openTask();
+
+$('people').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;ui.who=b.dataset.who;ls.set('mv.who',ui.who);if(ui.who==='me'&&!ui.me){openTeam();return}render()});
+$('q').addEventListener('input',e=>{ui.q=e.target.value;render()});
+$('fClient').addEventListener('change',e=>{ui.client=e.target.value;render()});
+$('vBoard').onclick=()=>{ui.view='board';ls.set('mv.view','board');render()};
+$('vList').onclick=()=>{ui.view='list';ls.set('mv.view','list');render()};
+
+const V=$('view');
+V.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(a){a.dataset.act==='add'?openTask():openTeam();return}
+  const el=e.target.closest('[data-id]');if(!el)return;
+  const t=tasks.find(x=>x.id===el.dataset.id);if(!t)return;
+  const mv=e.target.closest('[data-mv]');
+  if(mv){const i=ST.findIndex(s=>s[0]===(t.status||'todo'))+Number(mv.dataset.mv);if(ST[i])setStatus(t,ST[i][0]);return}
+  openTask(t);
+});
+V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('task')){const t=tasks.find(x=>x.id===e.target.dataset.id);if(t)openTask(t)}});
+let dragId=null;
+V.addEventListener('dragstart',e=>{const el=e.target.closest('.task');if(el){dragId=el.dataset.id;e.dataTransfer.effectAllowed='move'}});
+V.addEventListener('dragover',e=>{const c=e.target.closest('.col');if(c&&dragId){e.preventDefault();c.classList.add('over')}});
+V.addEventListener('dragleave',e=>{const c=e.target.closest('.col');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+V.addEventListener('drop',e=>{const c=e.target.closest('.col');if(!c||!dragId)return;e.preventDefault();c.classList.remove('over');
+  const t=tasks.find(x=>x.id===dragId);dragId=null;if(t&&t.status!==c.dataset.col)setStatus(t,c.dataset.col)});
+
+/* ---------- العملاء الجدد ---------- */
+function pDue(due,done){return dueInfo({due,status:done?'done':'todo'})}
+function nextDue(p){const o=(p.tasks||[]).filter(t=>!t.done&&t.due).map(t=>t.due).sort();return o[0]||'9999'}
+function renderPitch(){
+  const td=today();
+  const act=pros.filter(p=>p.stage!=='won'&&p.stage!=='lost');
+  const ot=act.flatMap(p=>(Array.isArray(p.tasks)?p.tasks:[]).filter(t=>!t.done));
+  const ov=ot.filter(t=>t.due&&t.due<td).length;
+  $('pAct').textContent=act.length;$('pOpen').textContent=ot.length;$('pOver').textContent=ov;
+  $('pOverWrap').className='stat'+(ov?' alert':'');$('pWon').textContent=pros.filter(p=>p.stage==='won').length;
+  $('pCount').textContent=ot.length||'';
+  const B=$('pboard');
+  if(!pros.length){B.innerHTML='<div class="empty" style="padding:48px 8px"><p style="font-size:18px;color:var(--ink);margin:0 0 6px">مفيش عملاء محتملين لسه</p><p style="margin:0 0 16px">ضيف أول عميل بتجهزله بلان أو بروبوزال، وحط تحته التاسكات بمواعيدها.</p><button class="btn pri" data-pnew="1">+ عميل محتمل</button></div>';return}
+  B.innerHTML='<div class="pboard">'+PS.map(([k,lab])=>{
+    const items=pros.filter(p=>(p.stage||'plan')===k).sort((a,b)=>nextDue(a).localeCompare(nextDue(b)));
+    return`<section class="col" data-pcol="${k}"><h2>${lab}<span class="num">${items.length}</span></h2>${items.map(pcard).join('')||'<p class="empty">فاضي</p>'}</section>`}).join('')+'</div>';
+}
+function pcard(p){
+  const ts=Array.isArray(p.tasks)?p.tasks:[],dn=ts.filter(t=>t.done).length,nx=ts.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))[0];
+  const d=nx&&nx.due?pDue(nx.due,false):null;
+  return`<article class="task pcard" draggable="true" data-pid="${esc(p.id)}" tabindex="0"><div class="t">${esc(p.name)}</div>
+  ${nx?`<div class="meta"><span class="who">الجاي: ${esc(nx.t)}</span>${d&&d.txt?`<span class="due ${d.cls}">${esc(d.txt)}</span>`:''}</div>`:''}
+  <div class="meta"><span>${dn}/${ts.length} تاسك</span>${p.contact?`<span>${esc(p.contact)}</span>`:''}</div>
+  ${ts.length?`<div class="prog"><i style="width:${dn/ts.length*100}%"></i></div>`:''}</article>`;
+}
+function openPros(p){
+  draft=p?JSON.parse(JSON.stringify(p)):{id:uid(),name:'',stage:'plan',contact:'',notes:'',tasks:[],created:Date.now()};
+  if(!Array.isArray(draft.tasks))draft.tasks=[];
+  $('pTitle').textContent=p?'العميل المحتمل':'عميل محتمل جديد';
+  $('iPN').value=draft.name||'';$('iPS').value=draft.stage||'plan';$('iPC').value=draft.contact||'';$('iPNo').value=draft.notes||'';
+  $('pDel').style.visibility=p?'visible':'hidden';$('pHint').style.display='none';
+  renderPT();$('dPros').showModal();if(!p)$('iPN').focus();
+}
+function renderPT(){
+  $('ptList').innerHTML=draft.tasks.length?draft.tasks.map((t,i)=>{const d=t.due?pDue(t.due,t.done):null;
+    return`<div class="ptr${t.done?' dn':''}"><input type="checkbox" data-i="${i}"${t.done?' checked':''} aria-label="خلص"><span class="tt">${esc(t.t)}</span>${d&&d.txt?`<span class="due ${d.cls}" style="font-size:13px">${esc(d.txt)}</span>`:''}<button data-pdel="${i}" aria-label="مسح التاسك">×</button></div>`}).join(''):'<p class="empty" style="padding:10px">مفيش تاسكات — ضيف أول خطوة تحت.</p>';
+}
+function persist(){
+  draft.name=$('iPN').value.trim();draft.stage=$('iPS').value;draft.contact=$('iPC').value.trim();draft.notes=$('iPNo').value.trim();
+  if(!draft.name){$('pHint').style.display='block';return}
+  $('pHint').style.display='none';$('pDel').style.visibility='visible';
+  pstore.st.set(pstore.col,draft.id,stripId(draft));
+}
+['iPN','iPS','iPC','iPNo'].forEach(k=>$(k).addEventListener('change',persist));
+$('fPT').addEventListener('submit',e=>{e.preventDefault();const t=$('iPT').value.trim();if(!t)return;
+  draft.tasks.push({id:uid(),t,due:$('iPD').value,done:false});$('iPT').value='';$('iPD').value='';renderPT();persist();$('iPT').focus()});
+$('ptList').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;draft.tasks[i].done=e.target.checked;renderPT();persist()});
+$('ptList').addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.pdel;if(i==null)return;draft.tasks.splice(Number(i),1);renderPT();persist()});
+$('pClose').onclick=()=>{if($('iPN').value.trim())persist();$('dPros').close()};
+$('pDel').onclick=()=>{const p={...draft};undoFn=()=>pstore.st.set(pstore.col,p.id,stripId(p));pstore.st.del(pstore.col,p.id);$('dPros').close();showToast('اتمسح العميل المحتمل',true)};
+const PB=$('pboard');
+PB.addEventListener('click',e=>{if(e.target.closest('[data-pnew]')){openPros();return}const c=e.target.closest('[data-pid]');if(!c)return;const p=pros.find(x=>x.id===c.dataset.pid);if(p)openPros(p)});
+PB.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.pid){const p=pros.find(x=>x.id===e.target.dataset.pid);if(p)openPros(p)}});
+let pdrag=null;
+PB.addEventListener('dragstart',e=>{const c=e.target.closest('[data-pid]');if(c){pdrag=c.dataset.pid;e.dataTransfer.effectAllowed='move'}});
+PB.addEventListener('dragover',e=>{const c=e.target.closest('[data-pcol]');if(c&&pdrag){e.preventDefault();c.classList.add('over')}});
+PB.addEventListener('dragleave',e=>{const c=e.target.closest('[data-pcol]');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+PB.addEventListener('drop',e=>{const c=e.target.closest('[data-pcol]');if(!c||!pdrag)return;e.preventDefault();c.classList.remove('over');
+  const p=pros.find(x=>x.id===pdrag);pdrag=null;if(p&&p.stage!==c.dataset.pcol)pstore.st.set(pstore.col,p.id,stripId({...p,stage:c.dataset.pcol}))});
+
+function route(){
+  view=location.hash==='#pitch'&&ROLE==='owner'?'pitch':'team';
+  $('teamView').hidden=view!=='team';$('pitchView').hidden=view!=='pitch';
+  $('tTeam').setAttribute('aria-current',view==='team'?'page':'false');$('tPitch').setAttribute('aria-current',view==='pitch'?'page':'false');
+  $('addBtn').textContent=view==='pitch'?'+ عميل محتمل':'+ تاسك جديد';$('teamBtn').style.display=view==='pitch'?'none':'';
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- التشغيل ---------- */
+store=apiStore;pstore={st:apiStore,col:'prospects'};
+apiStore.sub('members',r=>{members=r.sort((a,b)=>Number(a.created||0)-Number(b.created||0));render()});
+apiStore.sub('tasks',r=>{tasks=r;render()});
+apiStore.sub('prospects',r=>{pros=r;renderPitch();render();route()});
+if(!API||API.indexOf('script.google.com')<0){$('gForm').hidden=true;$('gErr').textContent='اللوحة لسه ما اتربطتش بالشيت. حط لينك الـ Web app في لوحة التحكم ← التواصل والإعدادات ← «لينك لوحة التيم».'}
+else if(KEY){$('gate').hidden=true;setMode('بيحمّل…',false);refresh()}
+else logout('');
+route();
+setInterval(()=>{if(document.visibilityState==='visible'&&!$('dTask').open&&!$('dPros').open)refresh();else render()},20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+}
+</script>
+</body>
+</html>

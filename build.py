@@ -43,6 +43,7 @@ CONFIG = {
     "social": {n: SET[k].strip() for k, n in [("instagram", "Instagram"), ("facebook", "Facebook"), ("tiktok", "TikTok"), ("youtube", "YouTube"), ("linkedin", "LinkedIn")] if (SET.get(k) or "").strip()},
     "studio_rate": int(PRICING.get("studio_rate", 700)),
     "leads_url": (SET.get("leads_url") or "").strip(),
+    "team_url": (SET.get("team_url") or "").strip(),
 }
 
 def money(n):
@@ -1190,6 +1191,10 @@ def build(preview=False):
         if os.path.exists(lp):
             t = open(lp, encoding="utf-8").read().replace("__LEADS_URL__", esc(CONFIG["leads_url"]))
             write(lp, t)
+        tp = os.path.join(DIST, "admin", "team.html")
+        if os.path.exists(tp):
+            t = open(tp, encoding="utf-8").read().replace("__TEAM_URL__", esc(CONFIG["team_url"]))
+            write(tp, t)
     # 404 + robots + sitemap
     _, d404, _, _ = p_index("ar")
     write(os.path.join(DIST, "404.html"), page("ar", "index", "الصفحة مش موجودة — Marvels", d404,

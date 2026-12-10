@@ -180,7 +180,8 @@ dialog::backdrop{background:rgba(11,24,34,.55)}
   <p class="hint">التوكن بيتحفظ في المتصفح ده بس. الأرقام بتتسحب لما تفتح الصفحة، وكل نص ساعة وهي مفتوحة. السحب الكبير بياخد دقيقة أو اتنين.</p>
   <h4>الأكاونتات</h4>
   <div id="accList"></div>
-  <button class="btn" id="accAdd" style="margin-top:10px">+ أكاونت جديد</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="accFind">هات أكاونتات Meta اللي عندي</button><button class="btn" id="accAdd">+ أكاونت يدوي</button></div>
+  <div id="accFound"></div>
   <p class="hint">النوع: خدمات (مسدجات وليدز وحجوزات) أو منتجات (أوردرات). الـ Ad Account ID مطلوب لـ Meta بس.</p>
   <div class="acts"><span></span><button class="btn pri" id="setClose">تمام</button></div>
 </div></dialog>
@@ -436,6 +437,19 @@ function renderAcc(){
 $('accList').addEventListener('change',async e=>{const row=e.target.closest('[data-aid]');if(!row)return;const a=accById(row.dataset.aid);if(!a)return;
   a[e.target.dataset.f]=e.target.value.trim();if(e.target.dataset.f==='adAccountId')a.currency='';const v={...a};delete v.id;
   try{await call({action:'set',col:'adsAccounts',id:a.id,data:v});render()}catch(err){toast('ما اتحفظش')}});
+$('accFind').onclick=async()=>{
+  const tok=metaTok();if(!tok){toast('حط التوكن الأول');return}
+  $('accFind').disabled=true;$('accFound').innerHTML='<p class="hint">بيدوّر…</p>';
+  try{let url=GRAPH+'me/adaccounts?fields=name,account_id,currency,account_status,business{name}&limit=200&access_token='+encodeURIComponent(tok),all=[],g=0;
+    while(url&&g++<20){const j=await (await fetch(url)).json();if(j.error)throw new Error(j.error.message);all=all.concat(j.data||[]);url=(j.paging&&j.paging.next)||null}
+    const have=new Set(D.accounts.map(a=>String(a.adAccountId||'').replace(/^act_/,'')));
+    const fresh=all.filter(a=>!have.has(String(a.account_id))).sort((a,b)=>(a.account_status===1?0:1)-(b.account_status===1?0:1)||String(a.name).localeCompare(String(b.name)));
+    $('accFound').innerHTML='<h4>أكاونتات Meta مش مضافة ('+fresh.length+')</h4>'+(fresh.length?fresh.map(a=>`<div class="lrow"><span>${esc(a.name)}<br><small>act_${esc(a.account_id)} · ${esc(a.currency||'')}${a.business&&a.business.name?' · '+esc(a.business.name):''}${a.account_status!==1?' · <b style="color:var(--red)">مقفول</b>':''}</small></span><select class="in" data-t aria-label="النوع" style="min-height:36px;font-size:14px"><option value="service">خدمات</option><option value="ecom">منتجات</option></select><button type="button" class="btn" style="color:var(--ink);min-height:36px" data-add="${esc(a.account_id)}" data-name="${esc(a.name)}" data-cur="${esc(a.currency||'')}">إضافة</button></div>`).join(''):'<p class="hint">كل الأكاونتات اللي التوكن شايفها متضافة.</p>');
+  }catch(err){$('accFound').innerHTML='';toast('ما قدرتش أجيب الأكاونتات: '+(err.message||''))}
+  $('accFind').disabled=false};
+$('accFound').addEventListener('click',async e=>{const b=e.target.closest('[data-add]');if(!b)return;b.disabled=true;
+  const id='a'+uid(),v={name:b.dataset.name,client:b.dataset.name,platform:'meta',type:b.parentElement.querySelector('[data-t]').value,adAccountId:'act_'+b.dataset.add,currency:b.dataset.cur,active:'yes',created:Date.now()};
+  try{await call({action:'set',col:'adsAccounts',id,data:v});D.accounts.push({id,...v});b.closest('.lrow').remove();renderAcc();render();toast('اتضاف '+v.name+' — بيسحب أرقامه');sync(30,true)}catch(err){b.disabled=false;toast('ما اتضافش')}});
 $('accAdd').onclick=async()=>{const id='a'+uid(),v={name:'أكاونت جديد',client:'',platform:'tiktok',type:'service',adAccountId:'',currency:'',active:'yes',created:Date.now()};
   try{await call({action:'set',col:'adsAccounts',id,data:v});D.accounts.push({id,...v});renderAcc();render()}catch(err){toast('ما اتحفظش')}};
 $('fTok').addEventListener('submit',async e=>{e.preventDefault();const t=$('tok').value.trim();if(!t)return;

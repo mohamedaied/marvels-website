@@ -158,7 +158,7 @@ dialog::backdrop{background:rgba(11,24,34,.55)}
 <datalist id="campList"></datalist>
 
 <dialog id="dBook"><form class="dlg" id="fBook" method="dialog">
-  <h3>حجوزات وحضور</h3><p class="lead">من شيت الكول سنتر. دخّل عدد الحجوزات والحضور لكل أكاونت في اليوم (أو للكامبين لو عارفه).</p>
+  <h3>حجوزات وحضور</h3><p class="lead">الحجوزات بتتقري أوتوماتيك من شيتات الكول سنتر للسلام وداون تاون والقاضي وإيت رايت. استخدم الإدخال ده للعملاء التانيين أو للحضور.</p>
   <div class="g2">
     <div class="f"><label for="bAcc">الأكاونت</label><select id="bAcc" class="in" required></select></div>
     <div class="f"><label for="bDate">التاريخ</label><input id="bDate" class="in" type="date" required></div>
@@ -168,7 +168,7 @@ dialog::backdrop{background:rgba(11,24,34,.55)}
     <div class="f"><label for="bAtt">حضور</label><input id="bAtt" class="in" type="number" min="0" step="1" inputmode="numeric"></div>
   </div>
   <div class="acts"><button type="button" class="btn" id="bClose">قفل</button><button class="btn pri">حفظ</button></div>
-  <h4>المسجّل في الفترة دي</h4><div id="bList"></div>
+  <h4>المسجّل يدوي في الفترة دي</h4><p class="hint" id="bAuto"></p><div id="bList"></div>
 </form></dialog>
 
 <dialog id="dSet"><div class="dlg">
@@ -226,7 +226,7 @@ const metaTok=()=>ls.get('mv.meta.token','');
 async function load(){
   if(!KEY)return;const [from,to]=period();const my=++loading;setMode('بيحمّل…',false);
   try{const j=await call({action:'ads_load',from,to});if(my!==loading)return;
-    ROLE=j.role;D={accounts:j.accounts||[],perf:j.perf||[],bookings:j.bookings||[],meta:j.meta||{}};
+    ROLE=j.role;D={accounts:j.accounts||[],perf:j.perf||[],bookings:j.bookings||[],meta:j.meta||{},sources:j.sources||{}};
     $('gate').hidden=true;$('setBtn').hidden=ROLE!=='owner';
     const l=D.meta.last,tok=metaTok();
     setMode(l?'Meta اتحدث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+(l.errors&&l.errors.length?' · فيه '+l.errors.length+' أكاونت مش راضي يتسحب':''):'Meta لسه ما اتسحبش',(!l)||(l.errors&&l.errors.length));
@@ -409,7 +409,9 @@ function openBook(){
   renderBookList();$('dBook').showModal();
 }
 function renderBookList(){
-  const l=[...D.bookings].sort((a,b)=>b.date.localeCompare(a.date));
+  const auto=D.bookings.filter(r=>r.auto),autoN=auto.reduce((n,r)=>n+(Number(r.bookings)||0),0);
+  const l=D.bookings.filter(r=>!r.auto).sort((a,b)=>b.date.localeCompare(a.date));
+  $('bAuto').textContent=autoN?'في الفترة دي: '+int(autoN)+' حجز اتقروا أوتوماتيك من شيتات الكول سنتر (السلام، داون تاون، القاضي، إيت رايت). اللي تحت هو الإدخال اليدوي بس.':'';
   $('bList').innerHTML=l.length?l.map(r=>{const a=accById(r.accountId);return`<div class="lrow"><span>${esc(r.date)} · ${esc(a?a.name:'')}${r.campaign?' · '+esc(r.campaign):''}<br><small>حجوزات ${int(Number(r.bookings))} · حضور ${int(Number(r.attended))}${r.note?' · '+esc(r.note):''}</small></span><button type="button" data-del="${esc(r.id)}" aria-label="مسح">مسح</button></div>`}).join(''):'<p class="empty" style="padding:10px">مفيش.</p>';
 }
 $('fBook').addEventListener('submit',async e=>{e.preventDefault();

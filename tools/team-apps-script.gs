@@ -380,9 +380,11 @@ function adsHandle_(b, role) {
   if (a === 'ads_load') {
     const from = String(b.from || '0000-00-00'), to = String(b.to || '9999-99-99');
     const inR = r => r.date >= from && r.date <= to;
-    return json_({ ok: true, role: role, accounts: read_('adsAccounts'), perf: read_('adsPerf').filter(inR), bookings: read_('adsBookings').filter(inR),
+    const sb = sheetBookings_();
+    return json_({ ok: true, role: role, accounts: read_('adsAccounts'), perf: read_('adsPerf').filter(inR).concat(sb.perf.filter(inR)), bookings: read_('adsBookings').filter(inR).concat(sb.bookings.filter(inR)), sources: sb.status,
       meta: { last: JSON.parse(p.getProperty('META_LAST_SYNC') || 'null') } });
   }
+  if (a === 'ads_refresh') { CacheService.getScriptCache().remove('sheet_bookings_v1'); return json_({ ok: true }); }
   if (a === 'ads_bulk') {
     if (role !== 'owner') return json_({ ok: false, error: 'unauthorized' });
     const rows = (Array.isArray(b.rows) ? b.rows : []).filter(r => r && /^[A-Za-z0-9_-]{1,60}$/.test(String(r.id || '')));
@@ -429,3 +431,96 @@ const SEED_ADS_ACCOUNTS = [
   { id: 'a-pinkme', name: 'بينك مي', client: 'بينك مي', platform: 'meta', type: 'ecom', adAccountId: 'act_1463866085746414' },
   { id: 'a-effendi', name: 'محمود أفندي', client: 'محمود أفندي', platform: 'meta', type: 'ecom', adAccountId: 'act_996094009660923' },
 ];
+
+/* ================= حجوزات من شيتات الكول سنتر =================
+ * شيت الداشبورد بيقرا شيتات العملاء بـ IMPORTRANGE في تابات اسمها src_… (ما بيعدّلش فيهم أي حاجة).
+ * شغّل setupBookingSources مرة واحدة، وبعدين افتح كل تاب src_ ودوس «Allow access».
+ */
+const BOOK_SOURCES = [
+  { tab: 'src_salam1', account: 'a-salam1', file: '1ec1i5zqcziiOX82-CbOOJzs-MU_DySwA11W9PS2pR4o', cols: ['Sheet1!A:A', 'Sheet1!F:F', 'Sheet1!J:J'], match: /^\s*booking\s*$/i },
+  { tab: 'src_salam2', account: 'a-salam2', file: '1opCfxKEVpP8fZabc37wPOOxmoPXzo_tT_0xnJ-JIr_w', cols: ['Sheet2!A:A', 'Sheet2!C:C', 'Sheet2!H:H'], match: /^\s*booking\s*$/i },
+  { tab: 'src_downtown', account: 'a-dt1', file: '1_8ihrFsD4YLF67wFjA3uDVCxZglfz2KvTHX1-_DAepk', cols: ['Digital!A:A', '', 'Digital!AG:AG'], match: /^\s*booked\s*$/i },
+  { tab: 'src_alkadi', account: 'a-alkadi', file: '19N3zqBRf_qh-_HJpitAHNMNjySm6hk3hfhhHmXQNIfw', cols: ['Leads!A:A', '', 'Leads!I:I'], match: /^\s*booked\s*$/i },
+  { tab: 'src_eatright', account: 'a-eatright', file: '1XC8T9QgoXdV9puo8yxi9LFBUgRIJx1l6qEWDECZW6Jw', daily: true },
+];
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+
+function srcSheet_(tab) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(tab) || ss.insertSheet(tab);
+}
+function eatRightTabs_() {
+  const d = new Date(), out = [];
+  for (let k = 0; k < 2; k++) { const x = new Date(d.getFullYear(), d.getMonth() - k, 1); out.push({ name: MON3[x.getMonth()] + ' ' + x.getFullYear(), y: x.getFullYear(), m: x.getMonth() }); }
+  return out;
+}
+function setupBookingSources() {
+  BOOK_SOURCES.forEach(s => {
+    const sh = srcSheet_(s.tab);
+    if (s.daily) {
+      eatRightTabs_().forEach((t, i) => sh.getRange(1, 1 + i * 8).setFormula('=IMPORTRANGE("' + s.file + '","' + t.name + '!A1:F40")'));
+      sh.getRange(1, 17).setValue(JSON.stringify(eatRightTabs_()));
+    } else {
+      s.cols.forEach((c, i) => { if (c) sh.getRange(1, 1 + i).setFormula('=IMPORTRANGE("' + s.file + '","' + c + '")'); });
+    }
+  });
+  if (!read_('adsAccounts').some(a => a.id === 'a-eatright')) write_('adsAccounts', 'a-eatright', { name: 'إيت رايت', client: 'إيت رايت', platform: 'meta', type: 'service', adAccountId: '', currency: 'EGP', active: 'yes', created: Date.now() });
+  Logger.log('تمام: افتح تابات src_ ودوس Allow access في كل واحد.');
+}
+function ymd_(v) {
+  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, 'Africa/Cairo', 'yyyy-MM-dd');
+  const s = String(v || '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2); }
+  return '';
+}
+/** بيرجّع { bookings:[…], perf:[…], status:{tab:'ok'|'رسالة'} } من تابات src_ — بيتخزن 10 دقايق. */
+function sheetBookings_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('sheet_bookings_v1');
+  if (hit) return JSON.parse(hit);
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), out = { bookings: [], perf: [], status: {} };
+  BOOK_SOURCES.forEach(s => {
+    const sh = ss.getSheetByName(s.tab);
+    if (!sh) { out.status[s.tab] = 'مش متجهز'; return; }
+    try {
+      const vals = sh.getDataRange().getValues();
+      if (!vals.length || String(vals[0][0]).indexOf('#') === 0) { out.status[s.tab] = 'محتاج Allow access'; return; }
+      if (s.daily) {
+        let tabs = []; try { tabs = JSON.parse(sh.getRange(1, 17).getValue() || '[]'); } catch (e) {}
+        const want = eatRightTabs_();
+        if (JSON.stringify(tabs.map(t => t.name)) !== JSON.stringify(want.map(t => t.name))) {
+          want.forEach((t, i) => sh.getRange(1, 1 + i * 8).setFormula('=IMPORTRANGE("' + s.file + '","' + t.name + '!A1:F40")'));
+          sh.getRange(1, 17).setValue(JSON.stringify(want)); tabs = want;
+        }
+        tabs.forEach((t, i) => {
+          const c0 = i * 8;
+          for (let r = 1; r < vals.length; r++) {
+            const a = vals[r][c0]; if (a === '' || a === null) continue;
+            let date = a instanceof Date ? ymd_(a) : '';
+            if (!date) { const dm = String(a).match(/(\d{1,2})/); if (!dm) continue; date = t.y + '-' + ('0' + (t.m + 1)).slice(-2) + '-' + ('0' + dm[1]).slice(-2); }
+            const n = x => Number(String(x).replace(/[^\d.]/g, '')) || 0;
+            const msgs = n(vals[r][c0 + 1]), leads = n(vals[r][c0 + 2]), closed = n(vals[r][c0 + 3]), spend = n(vals[r][c0 + 5]);
+            if (!msgs && !leads && !closed && !spend) continue;
+            out.perf.push({ id: 'er_' + date, date: date, platform: 'meta', accountId: s.account, campaign: '', adset: '', ad: '', spend: spend, messages: msgs, leads: leads, orders: 0, revenue: 0, source: 'sheet' });
+            if (closed) out.bookings.push({ id: 'sb_er_' + date, date: date, accountId: s.account, campaign: '', bookings: closed, attended: 0, note: 'من شيت إيت رايت', auto: true });
+          }
+        });
+      } else {
+        const agg = {};
+        for (let r = 1; r < vals.length; r++) {
+          const st = String(vals[r][2] || '');
+          if (!s.match.test(st)) continue;
+          const date = ymd_(vals[r][0]); if (!date) continue;
+          const camp = s.cols[1] ? String(vals[r][1] || '').trim() : '';
+          const k = date + '|' + camp; agg[k] = (agg[k] || 0) + 1;
+        }
+        Object.keys(agg).forEach((k, i) => { const p = k.split('|'); out.bookings.push({ id: 'sb_' + s.tab + '_' + i, date: p[0], accountId: s.account, campaign: p[1], bookings: agg[k], attended: 0, note: 'من شيت الكول سنتر', auto: true }); });
+      }
+      out.status[s.tab] = 'ok';
+    } catch (e) { out.status[s.tab] = String(e.message || e); }
+  });
+  if (Object.keys(out.status).every(k => out.status[k] === 'ok')) { try { cache.put('sheet_bookings_v1', JSON.stringify(out), 600); } catch (e) {} }
+  return out;
+}

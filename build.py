@@ -1191,10 +1191,11 @@ def build(preview=False):
         if os.path.exists(lp):
             t = open(lp, encoding="utf-8").read().replace("__LEADS_URL__", esc(CONFIG["leads_url"]))
             write(lp, t)
-        tp = os.path.join(DIST, "admin", "team.html")
-        if os.path.exists(tp):
-            t = open(tp, encoding="utf-8").read().replace("__TEAM_URL__", esc(CONFIG["team_url"]))
-            write(tp, t)
+        for admin_page in ("team.html", "ads.html"):
+            tp = os.path.join(DIST, "admin", admin_page)
+            if os.path.exists(tp):
+                t = open(tp, encoding="utf-8").read().replace("__TEAM_URL__", esc(CONFIG["team_url"]))
+                write(tp, t)
     # 404 + robots + sitemap
     _, d404, _, _ = p_index("ar")
     write(os.path.join(DIST, "404.html"), page("ar", "index", "الصفحة مش موجودة — Marvels", d404,

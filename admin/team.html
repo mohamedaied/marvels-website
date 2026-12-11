@@ -299,6 +299,9 @@ dialog::backdrop{background:rgba(11,24,34,.55)}
 {
 const API="__TEAM_URL__";
 const ST=[['todo','جديد'],['doing','شغال'],['review','مراجعة'],['edits','تعديلات'],['done','خلص']];
+const stName=k=>(ST.find(s=>s[0]===k)||[k,k])[1];
+/* الأزرار اللي على كل كارت: [الحالة اللي هيتنقل لها، الاتجاه] */
+const MOVES={todo:[['doing',1]],doing:[['todo',-1],['review',1]],review:[['doing',-1],['edits',1],['done',1]],edits:[['review',-1],['done',1]],done:[['edits',-1]]};
 const PR={high:0,mid:1,low:2};
 const CLIENTS=['السلام الدولي','داون تاون','نيويو','كلين','لينك سوليوشن','إيت رايت','درة القاضي','طيبة','محمود أفندي','فاير','بينك مي'];
 const PS=[['plan','بنعمل بلان'],['proposal','بروبوزال'],['waiting','مستنيين رد'],['won','اتعقد'],['lost','ما تمش']];
@@ -434,7 +437,7 @@ function card(t,i){
   <div class="t"><span class="pr ${esc(t.priority||'mid')}"></span>${esc(t.title)}</div>
   <div class="meta"><span class="who">${esc(name(t.assignee))}</span>${t.client?`<span>${esc(t.client)}</span>`:''}${d.txt?`<span class="due ${d.cls}">${ne?'تعديل: ':''}${esc(d.txt)}</span>`:''}</div>
   ${(ne||te||nl||files.length||work)?`<div class="meta">${ne?`<span class="tag ed">تعديل ${ne}</span>`:te?`<span class="tag">${te} تعديل اتعمل</span>`:''}${work?'<span class="tag">الشغل مرفوع</span>':''}${nl?`<span>روابط ${nl}</span>`:''}${files.length?`<span>مرفقات ${files.length}</span>`:''}</div>`:''}
-  <div class="mv">${i>0?`<button data-mv="-1" aria-label="رجّع خطوة">→ ${ST[i-1][1]}</button>`:''}${i<ST.length-1?`<button data-mv="1" aria-label="قدّم خطوة">${ST[i+1][1]} ←</button>`:''}</div></article>`;
+  <div class="mv">${(MOVES[ST[i][0]]||[]).map(([to,dir])=>`<button data-to="${to}" aria-label="انقل لـ ${stName(to)}">${dir<0?'→ ':''}${stName(to)}${dir>0?' ←':''}</button>`).join('')}</div></article>`;
 }
 
 function stripId(o){const v={...o};delete v.id;return v}
@@ -545,8 +548,8 @@ V.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');if(a){a.dataset.act==='add'?openTask():openTeam();return}
   const el=e.target.closest('[data-id]');if(!el)return;
   const t=tasks.find(x=>x.id===el.dataset.id);if(!t)return;
-  const mv=e.target.closest('[data-mv]');
-  if(mv){const i=ST.findIndex(s=>s[0]===(t.status||'todo'))+Number(mv.dataset.mv);if(ST[i])setStatus(t,ST[i][0]);return}
+  const mv=e.target.closest('[data-to]');
+  if(mv){setStatus(t,mv.dataset.to);return}
   openTask(t);
 });
 V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('task')){const t=tasks.find(x=>x.id===e.target.dataset.id);if(t)openTask(t)}});

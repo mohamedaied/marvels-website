@@ -225,20 +225,23 @@ function period(){
 }
 let loading=0,autoTry=0,syncing=false,queued=0,queuedQuiet=true;
 const GRAPH='https://graph.facebook.com/v21.0/';
-const metaTok=()=>ls.get('mv.meta.token','');
+const metaTok=()=>ls.get('mv.meta.token','')||D.metaToken||'';
+const canSync=()=>ROLE==='owner'||ROLE==='team';
 async function load(){
   if(!KEY)return;const [from,to]=period();const my=++loading;setMode('بيحمّل…',false);
   try{const j=await call({action:'ads_load',from,to});if(my!==loading)return;
-    ROLE=j.role;D={accounts:j.accounts||[],perf:j.perf||[],bookings:j.bookings||[],meta:j.meta||{},sources:j.sources||{},clients:j.clients||[],client:j.client||''};
+    ROLE=j.role;D={metaToken:j.metaToken||'',accounts:j.accounts||[],perf:j.perf||[],bookings:j.bookings||[],meta:j.meta||{},sources:j.sources||{},clients:j.clients||[],client:j.client||''};
     const isC=ROLE==='client';['entryBtn','bookBtn'].forEach(k=>$(k).hidden=isC);$('teamLink').hidden=isC;
     $('h1').textContent=isC?'بيرفورمانس '+D.client:'بيرفورمانس الإعلانات';document.title=(isC?D.client:'بيرفورمانس الإعلانات')+' — Marvels';
     $('gate').hidden=true;$('setBtn').hidden=ROLE!=='owner';
     const l=D.meta.last,tok=metaTok();
     setMode(l?'Meta اتحدث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+(l.errors&&l.errors.length?' · فيه '+l.errors.length+' أكاونت مش راضي يتسحب':''):'Meta لسه ما اتسحبش',(!l)||(l.errors&&l.errors.length));
-    if(ROLE==='owner'&&!tok)setMode((l?'آخر سحب من Meta '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' · ':'')+'الجهاز ده مش بيسحب (التوكن على اللابتوب بس)',true);
+    if(canSync()&&!tok)setMode((l?'آخر سحب من Meta '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' · ':'')+'التوكن لسه مش متحفوظ في الشيت — افتح الصفحة من اللابتوب مرة',true);
+    /* أول مرة: لو التوكن على الجهاز ده بس، ارفعه للشيت عشان كل الأجهزة تسحب */
+    if(ROLE==='owner'&&j.metaToken!==undefined&&ls.get('mv.meta.token','')&&ls.get('mv.meta.token','')!==j.metaToken)call({action:'ads_token',token:ls.get('mv.meta.token','')}).then(()=>{D.metaToken=ls.get('mv.meta.token','')}).catch(()=>{});
     if(ROLE==='client')setMode(l?'آخر تحديث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'',false);
     const age=l?Date.now()-l.at:Infinity;
-    if(ROLE==='owner'&&tok&&age>60*60e3)setMode('⚠ أرقام Meta قديمة — آخر سحب '+(l?new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'مفيش')+' · بيتحدث دلوقتي…',true);
+    if(canSync()&&tok&&age>60*60e3)setMode('⚠ أرقام Meta قديمة — آخر سحب '+(l?new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'مفيش')+' · بيتحدث دلوقتي…',true);
     autoSync();
     render();
   }catch(e){if(e.code==='unauthorized')logout('كلمة السر غلط أو اتغيرت');else setMode('مش قادر أوصل للشيت — اتأكد من النت',true)}
@@ -433,7 +436,7 @@ $('bClose').onclick=()=>$('dBook').close();
 $('bookBtn').onclick=openBook;
 
 /* ---------- الإعدادات ---------- */
-function openSet(){renderAcc();renderCli();$('tokState').textContent=metaTok()?'Meta مربوط على الجهاز ده. الأرقام بتتسحب لما تفتح الصفحة وكل نص ساعة وهي مفتوحة.':'Meta مش مربوط على الجهاز ده. الصق الـ Access Token (بصلاحية ads_read). بيتحفظ في المتصفح ده بس.';$('dSet').showModal()}
+function openSet(){renderAcc();renderCli();$('tokState').textContent=metaTok()?'Meta مربوط ومتحفوظ في الشيت. الأرقام بتتسحب لما إنت أو حد من التيم يفتح الصفحة، وكل 20 دقيقة وهي مفتوحة.':'Meta مش مربوط. الصق الـ Access Token (بصلاحية ads_read). بيتحفظ في الشيت ويتسحب منه على جهازك وأجهزة التيم — العملاء مابيشوفوهوش.';$('dSet').showModal()}
 function renderAcc(){
   const sel=(v,o)=>o.map(([k,l])=>`<option value="${k}"${v===k?' selected':''}>${l}</option>`).join('');
   $('accList').innerHTML=D.accounts.map(a=>`<div class="arow" data-aid="${esc(a.id)}">
@@ -464,11 +467,11 @@ $('accAdd').onclick=async()=>{const id='a'+uid(),v={name:'أكاونت جديد'
   try{await call({action:'set',col:'adsAccounts',id,data:v});D.accounts.push({id,...v});renderAcc();render()}catch(err){toast('ما اتحفظش')}};
 $('fTok').addEventListener('submit',async e=>{e.preventDefault();const t=$('tok').value.trim();if(!t)return;
   try{const r=await (await fetch(GRAPH+'me?fields=name&access_token='+encodeURIComponent(t))).json();if(r.error)throw new Error(r.error.message);
-    ls.set('mv.meta.token',t);$('tok').value='';$('tokState').textContent='اتربط بحساب '+(r.name||'Meta')+'. بسحب آخر 30 يوم…';sync(30)}
+    ls.set('mv.meta.token',t);try{await call({action:'ads_token',token:t});D.metaToken=t}catch(e){}$('tok').value='';$('tokState').textContent='اتربط بحساب '+(r.name||'Meta')+'. بسحب آخر 30 يوم…';sync(30)}
   catch(err){toast('التوكن مش شغال: '+(err.message||''))}});
-$('tokClear').onclick=()=>{ls.set('mv.meta.token','');$('tokState').textContent='اتشال التوكن من الجهاز ده.'};
+$('tokClear').onclick=async()=>{ls.set('mv.meta.token','');D.metaToken='';try{await call({action:'ads_token',token:''})}catch(e){}$('tokState').textContent='اتشال التوكن من الشيت ومن الجهاز ده.'};
 async function sync(days,quiet){
-  const tok=metaTok();if(!tok){toast('حط التوكن الأول من الإعدادات');return}if(ROLE!=='owner')return;
+  const tok=metaTok();if(!tok){toast('حط التوكن الأول من الإعدادات');return}if(!canSync())return;
   if(syncing){queued=Math.max(queued,days);queuedQuiet=queuedQuiet&&!!quiet;return}syncing=true;
   setMode('بيسحب من Meta…',false);['sync3','sync30','sync90'].forEach(k=>$(k).disabled=true);
   const t=new Date(),until=dstr(t),since=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-(days-1))),since90=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-89)),filled=[];
@@ -499,7 +502,7 @@ async function sync(days,quiet){
   try{for(let i=0;i<chunks.length;i++)await call({action:'ads_bulk',rows:chunks[i],done:i===chunks.length-1,total:rows.length,errors});
     if(!quiet||errors.length)toast('اتسحب '+rows.length+' سطر من Meta'+(errors.length?' · مشاكل: '+errors.join(' | '):''))}
   catch(err){toast('ما قدرتش أحفظ الأرقام: '+(err.message||''))}
-  for(const acc of filled){acc.backfilled='yes';const v={...acc};delete v.id;try{await call({action:'set',col:'adsAccounts',id:acc.id,data:v})}catch(e){}}
+  if(filled.length){filled.forEach(acc=>{acc.backfilled='yes'});try{await call({action:'ads_filled',ids:filled.map(x=>x.id)})}catch(e){}}
   syncing=false;['sync3','sync30','sync90'].forEach(k=>$(k).disabled=false);
   if(queued){const d=queued,q=queuedQuiet;queued=0;queuedQuiet=true;sync(d,q);return}
   load();
@@ -532,7 +535,7 @@ else logout('');
 if(location.hash==='#entry'){const t=setInterval(()=>{if(D.accounts.length){clearInterval(t);openEntry()}},500);setTimeout(()=>clearInterval(t),20000)}
 setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('dialog[open]'))load()},5*60*1000);
 /* سحب Meta تلقائي: كل ما الأرقام تبقى أقدم من 20 دقيقة — حتى لو التاب في الخلفية — ولما ترجع للتاب */
-function autoSync(){const l=D.meta&&D.meta.last;if(ROLE!=='owner'||!metaTok()||syncing)return;
+function autoSync(){const l=D.meta&&D.meta.last;if(!canSync()||!metaTok()||syncing)return;
   if(l&&Date.now()-l.at<20*60e3)return;if(Date.now()-autoTry<5*60e3)return;autoTry=Date.now();sync(3,true)}
 setInterval(autoSync,60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&KEY)load()});

@@ -391,12 +391,24 @@ function adsHandle_(b, role) {
     const sb = sheetBookings_();
     let accts = read_('adsAccounts'), keep = () => true;
     if (role === 'client') { accts = accts.filter(x => x.client === b._client && x.active !== 'no'); const ids = {}; accts.forEach(x => { ids[x.id] = 1; }); keep = r => !!ids[r.accountId]; }
-    return json_({ ok: true, role: role, client: b._client || '', clients: role === 'owner' ? read_('adsClients') : [], accounts: accts, perf: read_('adsPerf').filter(r => inR(r) && keep(r)).concat(sb.perf.filter(r => inR(r) && keep(r))), bookings: read_('adsBookings').filter(r => inR(r) && keep(r)).concat(sb.bookings.filter(r => inR(r) && keep(r))), sources: role === 'client' ? {} : sb.status,
+    return json_({ ok: true, role: role, metaToken: role === 'client' ? undefined : (p.getProperty('META_TOKEN') || ''), client: b._client || '', clients: role === 'owner' ? read_('adsClients') : [], accounts: accts, perf: read_('adsPerf').filter(r => inR(r) && keep(r)).concat(sb.perf.filter(r => inR(r) && keep(r))), bookings: read_('adsBookings').filter(r => inR(r) && keep(r)).concat(sb.bookings.filter(r => inR(r) && keep(r))), sources: role === 'client' ? {} : sb.status,
       meta: { last: JSON.parse(p.getProperty('META_LAST_SYNC') || 'null') } });
   }
   if (a === 'ads_refresh') { CacheService.getScriptCache().remove('sheet_bookings_v1'); return json_({ ok: true }); }
-  if (a === 'ads_bulk') {
+  if (a === 'ads_token') {
     if (role !== 'owner') return json_({ ok: false, error: 'unauthorized' });
+    const tk = String(b.token || '').trim();
+    if (tk) p.setProperty('META_TOKEN', tk); else p.deleteProperty('META_TOKEN');
+    return json_({ ok: true });
+  }
+  if (a === 'ads_filled') {
+    if (role !== 'owner' && role !== 'team') return json_({ ok: false, error: 'unauthorized' });
+    const ids = {}; (Array.isArray(b.ids) ? b.ids : []).forEach(x => { ids[String(x)] = 1; });
+    read_('adsAccounts').filter(x => ids[x.id]).forEach(x => { const v = Object.assign({}, x, { backfilled: 'yes' }); delete v.id; write_('adsAccounts', x.id, v); });
+    return json_({ ok: true });
+  }
+  if (a === 'ads_bulk') {
+    if (role !== 'owner' && role !== 'team') return json_({ ok: false, error: 'unauthorized' });
     const rows = (Array.isArray(b.rows) ? b.rows : []).filter(r => r && /^[A-Za-z0-9_-]{1,60}$/.test(String(r.id || '')));
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);

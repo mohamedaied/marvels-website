@@ -223,7 +223,7 @@ function period(){
     default:return[dstr(new Date(t.getFullYear(),t.getMonth(),1)),td];
   }
 }
-let loading=0,autoDone=false,syncing=false,queued=0,queuedQuiet=true;
+let loading=0,autoTry=0,syncing=false,queued=0,queuedQuiet=true;
 const GRAPH='https://graph.facebook.com/v21.0/';
 const metaTok=()=>ls.get('mv.meta.token','');
 async function load(){
@@ -235,9 +235,11 @@ async function load(){
     $('gate').hidden=true;$('setBtn').hidden=ROLE!=='owner';
     const l=D.meta.last,tok=metaTok();
     setMode(l?'Meta اتحدث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+(l.errors&&l.errors.length?' · فيه '+l.errors.length+' أكاونت مش راضي يتسحب':''):'Meta لسه ما اتسحبش',(!l)||(l.errors&&l.errors.length));
-    if(ROLE==='owner'&&!tok)setMode('Meta مش مربوط على الجهاز ده — من الإعدادات',true);
+    if(ROLE==='owner'&&!tok)setMode((l?'آخر سحب من Meta '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' · ':'')+'الجهاز ده مش بيسحب (التوكن على اللابتوب بس)',true);
     if(ROLE==='client')setMode(l?'آخر تحديث '+new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'',false);
-    if(ROLE==='owner'&&tok&&!autoDone){autoDone=true;if(!l||Date.now()-l.at>30*60e3)setTimeout(()=>sync(3,true),300)}
+    const age=l?Date.now()-l.at:Infinity;
+    if(ROLE==='owner'&&tok&&age>60*60e3)setMode('⚠ أرقام Meta قديمة — آخر سحب '+(l?new Date(l.at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'مفيش')+' · بيتحدث دلوقتي…',true);
+    autoSync();
     render();
   }catch(e){if(e.code==='unauthorized')logout('كلمة السر غلط أو اتغيرت');else setMode('مش قادر أوصل للشيت — اتأكد من النت',true)}
 }
@@ -529,7 +531,11 @@ else if(KEY){$('gate').hidden=true;load()}
 else logout('');
 if(location.hash==='#entry'){const t=setInterval(()=>{if(D.accounts.length){clearInterval(t);openEntry()}},500);setTimeout(()=>clearInterval(t),20000)}
 setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('dialog[open]'))load()},5*60*1000);
-setInterval(()=>{if(document.visibilityState==='visible'&&ROLE==='owner'&&metaTok())sync(2,true)},30*60*1000);
+/* سحب Meta تلقائي: كل ما الأرقام تبقى أقدم من 20 دقيقة — حتى لو التاب في الخلفية — ولما ترجع للتاب */
+function autoSync(){const l=D.meta&&D.meta.last;if(ROLE!=='owner'||!metaTok()||syncing)return;
+  if(l&&Date.now()-l.at<20*60e3)return;if(Date.now()-autoTry<5*60e3)return;autoTry=Date.now();sync(3,true)}
+setInterval(autoSync,60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&KEY)load()});
 }
 </script>
 </body>

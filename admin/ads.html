@@ -336,6 +336,8 @@ function tables(svc,eco){
   if(eco.length)html+=table(eco,'ecom');
   $('tables').innerHTML=html||'<p class="empty">مفيش أكاونتات. ضيفها من الإعدادات.</p>';
 }
+let BK_LEFT={n:0,adOk:false};
+const nrm=x=>String(x||'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 function groupRows(accs){
   const lv=ui.lv,out={};
   accs.forEach(a=>{
@@ -348,10 +350,26 @@ function groupRows(accs){
     });
     if(lv==='total'&&!Object.keys(out).some(k=>k.startsWith(a.id+'|')))out[a.id+'|']={acc:a,name:'',sub:'',plats:new Set(),rows:[],camp:''};
   });
-  return Object.values(out).map(o=>{
+  const groups=Object.values(out),accIds=new Set(accs.map(a=>a.id));
+  groups.forEach(o=>{o.bk=[];o.vol=o.rows.reduce((n,r)=>n+(Number(r.messages)||0)+(Number(r.leads)||0),0)});
+  BK_LEFT={n:0,adOk:false};
+  if(lv==='adset'||lv==='ad'){
+    /* الحجوزات اللي جاية بإسم الإعلان من شيت الكول سنتر: بتتحط على الإعلان، وبالتالي على الأدسيت بتاعه */
+    D.bookings.filter(b=>accIds.has(b.accountId)).forEach(b=>{
+      const ad=nrm(b.ad);
+      if('ad' in b)BK_LEFT.adOk=true;
+      if(!ad){BK_LEFT.n+=Number(b.bookings)||0;return}
+      const bc=nrm(b.campaign);
+      const c=groups.filter(o=>o.acc.id===b.accountId&&o.rows.some(r=>nrm(r.ad)===ad&&(!bc||nrm(r.campaign)===bc)));
+      if(!c.length){BK_LEFT.n+=Number(b.bookings)||0;return}
+      c.sort((x,y)=>y.vol-x.vol)[0].bk.push(b);
+    });
+    groups.forEach(o=>{o.adBk=D.bookings.some(b=>b.accountId===o.acc.id&&'ad' in b)});
+  }
+  return groups.map(o=>{
     const s=sum(o.rows);
-    const bk=D.bookings.filter(b=>b.accountId===o.acc.id&&(lv==='total'||(lv==='campaign'&&b.campaign&&b.campaign===o.camp)));
-    const r={...o,...s,...bsum(bk),hasBk:lv==='total'||(lv==='campaign'&&bk.length>0)};
+    const bk=lv==='total'?D.bookings.filter(b=>b.accountId===o.acc.id):lv==='campaign'?D.bookings.filter(b=>b.accountId===o.acc.id&&b.campaign&&nrm(b.campaign)===nrm(o.camp)):o.bk;
+    const r={...o,...s,...bsum(bk),hasBk:lv==='total'||bk.length>0||(lv==='campaign'?D.bookings.some(b=>b.accountId===o.acc.id&&b.campaign):!!o.adBk)};
     r.cpm=ratio(r.spend,r.messages);r.cpl=ratio(r.spend,r.leads);r.cpo=ratio(r.spend,r.orders);r.roas=ratio(r.revenue,r.spend);r.rate=ratio(r.bookings,r.messages+r.leads);
     return r;
   });
@@ -374,7 +392,7 @@ function table(accs,type){
   if(rows.length>1&&one!==null){const t={acc:{currency:one},...sum(rows.flatMap(r=>r.rows)),...bsum(D.bookings.filter(b=>accs.some(a=>a.id===b.accountId))),hasBk:true};
     tot=`<tr class="tot">${lv!=='total'&&multi?'<td></td>':''}<td>الإجمالي</td>${cols.map(([k])=>`<td class="n"><bdi dir="ltr">${val(t,k)}</bdi></td>`).join('')}</tr>`}
   return`<h3 style="margin:18px 0 8px;font-size:16px">${type==='service'?'الخدمات':'المنتجات'}</h3>`+(rows.length?`<div class="tw"><table><thead>${head}</thead><tbody>${body}${tot}</tbody></table></div>`:'<p class="empty">مفيش أرقام في الفترة دي.</p>')
-    +(type==='service'&&(lv==='adset'||lv==='ad')?'<p class="hint">الحجوزات والحضور بيظهروا على مستوى الأكاونت والكامبين بس.</p>':'');
+    +(type==='service'&&(lv==='adset'||lv==='ad')?'<p class="hint">'+(BK_LEFT.adOk?'الحجوزات بتتحسب على الإعلان من عمود اسم الإعلان في شيت الكول سنتر. ':'')+(BK_LEFT.n?int(BK_LEFT.n)+' حجز مش متسجل معاهم اسم إعلان في الشيت (بيظهروا في الإجمالي والكامبين بس). ':'')+'«—» يعني شيت الأكاونت ده فيه الكامبين بس.</p>':'');
 }
 $('tables').addEventListener('click',e=>{const th=e.target.closest('[data-sort]');if(!th)return;const k=th.dataset.sort;ui.sort=ui.sort.k===k?{k,d:-ui.sort.d}:{k,d:-1};render()});
 

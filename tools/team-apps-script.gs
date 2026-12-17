@@ -394,7 +394,7 @@ function adsHandle_(b, role) {
     return json_({ ok: true, role: role, metaToken: role === 'client' ? undefined : (p.getProperty('META_TOKEN') || ''), client: b._client || '', clients: role === 'owner' ? read_('adsClients') : [], accounts: accts, perf: read_('adsPerf').filter(r => inR(r) && keep(r)).concat(sb.perf.filter(r => inR(r) && keep(r))), bookings: read_('adsBookings').filter(r => inR(r) && keep(r)).concat(sb.bookings.filter(r => inR(r) && keep(r))), sources: role === 'client' ? {} : sb.status,
       meta: { last: JSON.parse(p.getProperty('META_LAST_SYNC') || 'null') } });
   }
-  if (a === 'ads_refresh') { CacheService.getScriptCache().remove('sheet_bookings_v1'); return json_({ ok: true }); }
+  if (a === 'ads_refresh') { CacheService.getScriptCache().remove('sheet_bookings_v2'); return json_({ ok: true }); }
   if (a === 'ads_token') {
     if (role !== 'owner') return json_({ ok: false, error: 'unauthorized' });
     const tk = String(b.token || '').trim();
@@ -459,7 +459,7 @@ const SEED_ADS_ACCOUNTS = [
  * شغّل setupBookingSources مرة واحدة، وبعدين افتح كل تاب src_ ودوس «Allow access».
  */
 const BOOK_SOURCES = [
-  { tab: 'src_salam1', account: 'a-salam1', file: '1ec1i5zqcziiOX82-CbOOJzs-MU_DySwA11W9PS2pR4o', cols: ['Sheet1!A:A', 'Sheet1!F:F', 'Sheet1!J:J'], match: /^\s*booking\s*$/i },
+  { tab: 'src_salam1', account: 'a-salam1', file: '1ec1i5zqcziiOX82-CbOOJzs-MU_DySwA11W9PS2pR4o', cols: ['Sheet1!A:A', 'Sheet1!F:F', 'Sheet1!J:J', 'Sheet1!E:E'], match: /^\s*booking\s*$/i },
   { tab: 'src_salam2', account: 'a-salam2', file: '1opCfxKEVpP8fZabc37wPOOxmoPXzo_tT_0xnJ-JIr_w', cols: ['Sheet2!A:A', 'Sheet2!C:C', 'Sheet2!H:H'], match: /^\s*booking\s*$/i },
   { tab: 'src_downtown', account: 'a-dt1', file: '1_8ihrFsD4YLF67wFjA3uDVCxZglfz2KvTHX1-_DAepk', cols: ['Digital!A:A', '', 'Digital!AG:AG'], match: /^\s*booked\s*$/i },
   { tab: 'src_alkadi', account: 'a-alkadi', file: '19N3zqBRf_qh-_HJpitAHNMNjySm6hk3hfhhHmXQNIfw', cols: ['Leads!A:A', '', 'Leads!I:I'], match: /^\s*booked\s*$/i },
@@ -520,7 +520,7 @@ function ymd_(v) {
 }
 /** بيرجّع { bookings:[…], perf:[…], status:{tab:'ok'|'رسالة'} } من تابات src_ — بيتخزن 10 دقايق. */
 function sheetBookings_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('sheet_bookings_v1');
+  const cache = CacheService.getScriptCache(), hit = cache.get('sheet_bookings_v2');
   if (hit) return JSON.parse(hit);
   const ss = SpreadsheetApp.getActiveSpreadsheet(), out = { bookings: [], perf: [], status: {} };
   BOOK_SOURCES.forEach(s => {
@@ -551,19 +551,22 @@ function sheetBookings_() {
           }
         });
       } else {
-        const agg = {};
+        // عمود اسم الإعلان (لو الشيت فيه): بيتضاف لوحده أول مرة
+        if (s.cols[3] && !sh.getRange(1, 4).getFormula()) { sh.getRange(1, 4).setFormula('=IMPORTRANGE("' + s.file + '","' + s.cols[3] + '")'); SpreadsheetApp.flush(); }
+        const agg = {}, SEP = '\u0001';
         for (let r = 1; r < vals.length; r++) {
           const st = String(vals[r][2] || '');
           if (!s.match.test(st)) continue;
           const date = ymd_(vals[r][0]); if (!date) continue;
           const camp = s.cols[1] ? String(vals[r][1] || '').trim() : '';
-          const k = date + '|' + camp; agg[k] = (agg[k] || 0) + 1;
+          const ad = s.cols[3] ? String(vals[r][3] || '').replace(/[\u200e\u200f]/g, '').trim() : '';
+          const k = [date, camp, ad].join(SEP); agg[k] = (agg[k] || 0) + 1;
         }
-        Object.keys(agg).forEach((k, i) => { const p = k.split('|'); out.bookings.push({ id: 'sb_' + s.tab + '_' + i, date: p[0], accountId: s.account, campaign: p[1], bookings: agg[k], attended: 0, note: 'من شيت الكول سنتر', auto: true }); });
+        Object.keys(agg).forEach((k, i) => { const p = k.split(SEP); const o = { id: 'sb_' + s.tab + '_' + i, date: p[0], accountId: s.account, campaign: p[1], bookings: agg[k], attended: 0, note: 'من شيت الكول سنتر', auto: true }; if (s.cols[3]) o.ad = p[2]; out.bookings.push(o); });
       }
       out.status[s.tab] = 'ok';
     } catch (e) { out.status[s.tab] = String(e.message || e); }
   });
-  if (Object.keys(out.status).every(k => out.status[k] === 'ok')) { try { cache.put('sheet_bookings_v1', JSON.stringify(out), 600); } catch (e) {} }
+  if (Object.keys(out.status).every(k => out.status[k] === 'ok')) { try { cache.put('sheet_bookings_v2', JSON.stringify(out), 600); } catch (e) {} }
   return out;
 }

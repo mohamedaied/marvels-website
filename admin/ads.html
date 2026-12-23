@@ -293,10 +293,10 @@ function kpiSection(sec,box,note,accs,type){
   const K=(v,l,cl)=>`<div class="kpi ${cl||''}"><b class="num"><bdi dir="ltr">${v}</bdi></b><span>${l}</span></div>`;
   $(note).textContent=(accs.length>1?accs.length+' أكاونت':accs[0].name)+(one?'':' · عملات مختلفة، التكلفة بتظهر لكل أكاونت في الجدول');
   if(type==='service'){
-    const res=s.messages+s.leads;
+    const res=s.leads;
     $(box).innerHTML=K(one?money(s.spend,c):spendLabel(accs),'السبند')+K(int(s.messages),'مسدجات','res')+K(int(s.leads),'ليدز','res')
       +K(one?money(ratio(s.spend,s.messages),c):'—','تكلفة المسدج','cost')+K(one?money(ratio(s.spend,s.leads),c):'—','تكلفة الليد','cost')
-      +K(int(b.bookings),'حجوزات','acc')+K(res?(b.bookings/res*100).toFixed(1)+'%':'—','نسبة الحجز (من المسدجات والليدز)','acc')+K(int(b.attended),'حضور'+(b.bookings?' · '+Math.round(b.attended/b.bookings*100)+'% من الحجوزات':''),'acc');
+      +K(int(b.bookings),'حجوزات','acc')+K(res?(b.bookings/res*100).toFixed(1)+'%':'—','نسبة الحجز (من الليدز)','acc')+K(int(b.attended),'حضور'+(b.bookings?' · '+Math.round(b.attended/b.bookings*100)+'% من الحجوزات':''),'acc');
   }else{
     $(box).innerHTML=K(one?money(s.spend,c):spendLabel(accs),'السبند')+K(int(s.orders),'أوردرات','res')+K(one?money(ratio(s.spend,s.orders),c):'—','تكلفة الأوردر','cost')
       +K(s.revenue&&one?(s.revenue/s.spend).toFixed(2)+'x':'—','العائد على السبند (ROAS)'+(s.revenue&&one?' · مبيعات '+money(s.revenue,c):''));
@@ -370,7 +370,7 @@ function groupRows(accs){
     const s=sum(o.rows);
     const bk=lv==='total'?D.bookings.filter(b=>b.accountId===o.acc.id):lv==='campaign'?D.bookings.filter(b=>b.accountId===o.acc.id&&b.campaign&&nrm(b.campaign)===nrm(o.camp)):o.bk;
     const r={...o,...s,...bsum(bk),hasBk:lv==='total'||bk.length>0||(lv==='campaign'?D.bookings.some(b=>b.accountId===o.acc.id&&b.campaign):!!o.adBk)};
-    r.cpm=ratio(r.spend,r.messages);r.cpl=ratio(r.spend,r.leads);r.cpo=ratio(r.spend,r.orders);r.roas=ratio(r.revenue,r.spend);r.rate=ratio(r.bookings,r.messages+r.leads);
+    r.cpm=ratio(r.spend,r.messages);r.cpl=ratio(r.spend,r.leads);r.cpo=ratio(r.spend,r.orders);r.roas=ratio(r.revenue,r.spend);r.rate=ratio(r.bookings,r.leads);
     return r;
   });
 }
@@ -378,13 +378,13 @@ function table(accs,type){
   const rows=groupRows(accs),multi=accs.length>1,lv=ui.lv,one=currencyOf(accs);
   const S=ui.sort;rows.sort((a,b)=>((Number(b[S.k])||0)-(Number(a[S.k])||0))*(-S.d));
   const cols=type==='service'
-    ?[['spend','السبند'],['messages','مسدجات'],['leads','ليدز'],['cpm','تكلفة المسدج'],['cpl','تكلفة الليد'],['bookings','حجوزات'],['rate','نسبة الحجز'],['attended','حضور']]
+    ?[['spend','السبند'],['messages','مسدجات'],['leads','ليدز'],['cpm','تكلفة المسدج'],['cpl','تكلفة الليد'],['bookings','حجوزات'],['rate','نسبة الحجز من الليدز'],['attended','حضور']]
     :[['spend','السبند'],['orders','أوردرات'],['cpo','تكلفة الأوردر'],['revenue','المبيعات'],['roas','ROAS']];
   const val=(r,k)=>{const c=cur(r.acc);switch(k){
     case'spend':return money(r.spend,c);case'cpm':return money(ratio(r.spend,r.messages),c);case'cpl':return money(ratio(r.spend,r.leads),c);
     case'cpo':return money(ratio(r.spend,r.orders),c);case'revenue':return r.revenue?money(r.revenue,c):'—';case'roas':return r.revenue&&r.spend?(r.revenue/r.spend).toFixed(2)+'x':'—';
     case'bookings':case'attended':return r.hasBk?int(r[k]):'—';
-    case'rate':{const d=r.messages+r.leads;return r.hasBk&&d?(r.bookings/d*100).toFixed(1)+'%':'—'}
+    case'rate':{const d=r.leads;return r.hasBk&&d?(r.bookings/d*100).toFixed(1)+'%':'—'}
     default:return int(r[k])}};
   const head=`<tr>${lv!=='total'&&multi?'<th>الأكاونت</th>':''}<th>${lv==='total'?'الأكاونت':{campaign:'الكامبين',adset:'الأدسيت',ad:'الإعلان'}[lv]}</th>${cols.map(([k,l])=>`<th class="n" data-sort="${k}">${l}${S.k===k?(S.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr>`;
   const body=rows.map(r=>`<tr>${lv!=='total'&&multi?`<td>${esc(r.acc.name)}</td>`:''}<td class="nm">${lv==='total'?esc(r.acc.name):esc(r.name)}${[...r.plats].map(p=>`<span class="pl">${PL[p]||esc(p)}</span>`).join('')}${r.sub?`<span class="s">${esc(r.sub)}</span>`:''}</td>${cols.map(([k])=>`<td class="n"><bdi dir="ltr">${val(r,k)}</bdi></td>`).join('')}</tr>`).join('');

@@ -1,0 +1,30 @@
+{
+ "name": "تاسكات التيم — Marvels",
+ "short_name": "Marvels Team",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "/admin/team.html",
+ "scope": "/admin/team",
+ "id": "/admin/team",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#12324A",
+ "icons": [
+  {
+   "src": "/assets/app-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

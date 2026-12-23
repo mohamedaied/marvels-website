@@ -1,0 +1,30 @@
+{
+ "name": "بيرفورمانس الإعلانات — Marvels",
+ "short_name": "Marvels Ads",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "/admin/ads.html",
+ "scope": "/admin/ads",
+ "id": "/admin/ads",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#12324A",
+ "icons": [
+  {
+   "src": "/assets/app-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

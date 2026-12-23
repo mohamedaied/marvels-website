@@ -554,7 +554,11 @@ if(location.hash==='#entry'){const t=setInterval(()=>{if(D.accounts.length){clea
 setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('dialog[open]'))load()},5*60*1000);
 /* سحب Meta تلقائي: كل ما الأرقام تبقى أقدم من 20 دقيقة — حتى لو التاب في الخلفية — ولما ترجع للتاب */
 function autoSync(){const l=D.meta&&D.meta.last;if(!canSync()||!metaTok()||syncing)return;
-  if(l&&Date.now()-l.at<20*60e3)return;if(Date.now()-autoTry<5*60e3)return;autoTry=Date.now();sync(3,true)}
+  if(l&&Date.now()-l.at<20*60e3)return;if(Date.now()-autoTry<5*60e3)return;autoTry=Date.now();
+  /* بيسحب من آخر سحب ناجح + يومين، ومرة في اليوم آخر 7 أيام — عشان مفيش يوم يقع لو محدش فتح الصفحة كام يوم */
+  let days=l?Math.min(30,Math.max(3,Math.ceil((Date.now()-l.at)/864e5)+2)):3;
+  if(Date.now()-(Number(ls.get('mv.meta.wide',0))||0)>20*36e5){days=Math.max(days,7);ls.set('mv.meta.wide',Date.now())}
+  sync(days,true)}
 setInterval(autoSync,60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&KEY)load()});
 }

@@ -378,8 +378,8 @@ function clientByKey_(k) {
 }
 SCHEMA.adsBookings = { sheet: 'الحجوزات', cols: ['id', 'date', 'accountId', 'campaign', 'bookings', 'attended', 'note', 'updated'] };
 ['spend', 'messages', 'leads', 'orders', 'revenue', 'bookings', 'attended'].forEach(c => NUM_COLS.push(c));
-SCHEMA.adsPlans = { sheet: 'خطة الميديا', cols: ['id', 'accountId', 'month', 'budget', 'cpl', 'cpm', 'rate', 'roas', 'warn', 'crit', 'defaultCap', 'services', 'caps', 'updated', 'by'] };
-['budget', 'cpl', 'cpm', 'rate', 'roas', 'warn', 'crit', 'defaultCap'].forEach(c => NUM_COLS.push(c));
+SCHEMA.adsPlans = { sheet: 'خطة الميديا', cols: ['id', 'accountId', 'month', 'budget', 'cpl', 'cpm', 'rate', 'roas', 'warn', 'crit', 'defaultCap', 'services', 'caps', 'updated', 'by', 'leadsTarget'] };
+['budget', 'cpl', 'cpm', 'rate', 'roas', 'warn', 'crit', 'defaultCap', 'leadsTarget'].forEach(c => NUM_COLS.push(c));
 ['services', 'caps'].forEach(c => JSON_COLS.push(c));
 Object.assign(LABELS, { platform: 'المنصة', type: 'النوع', adAccountId: 'Ad Account ID', currency: 'العملة', active: 'شغال', date: 'التاريخ',
   accountId: 'الأكاونت (ID)', campaign: 'الكامبين', adset: 'الأدسيت', ad: 'الإعلان', spend: 'السبند', messages: 'مسدجات', leads: 'ليدز',

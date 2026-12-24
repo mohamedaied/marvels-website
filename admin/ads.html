@@ -185,9 +185,7 @@ tr.rg td.nm{box-shadow:inset -4px 0 0 light-dark(#1F7A4D,#5FD39A)}tr.ry td.nm{bo
 </style>
 <main id="main">
   <div class="band" id="alertBox" hidden style="padding-bottom:0"></div>
-  <section class="band sec" id="secIns" hidden style="padding-bottom:0"><h2>أهم حاجة دلوقتي <small id="insNote"></small></h2><div class="ins" id="insBox"></div></section>
-  <section class="band sec" id="secSvc"><h2>الخدمات <small id="svcNote"></small></h2><div class="kpis" id="kSvc"></div></section>
-  <section class="band sec" id="secEcom" style="padding-top:0"><h2>المنتجات <small id="ecoNote"></small></h2><div class="kpis" id="kEco"></div></section>
+  <section class="band sec" id="secIns" hidden style="padding-bottom:0"><h2>الأرقام مقابل الخطة <small id="insNote"></small></h2><div class="ins" id="insBox"></div></section>
   <section class="band sec" id="secBud" style="padding-top:0" hidden><h2>الميزانية <small id="budNote"></small></h2><div id="budBox"></div></section>
   <section class="band sec" id="secPlat" style="padding-top:0" hidden><h2>مقارنة المنصات <small id="platNote"></small></h2><div id="platBox"></div></section>
   <section class="band sec" style="padding-top:0"><h2>السبند يوم بيوم <small id="figNote"></small></h2>
@@ -299,6 +297,7 @@ dialog::backdrop{background:rgba(11,24,34,.55)}
   <div class="g2">
     <div class="f"><label for="pBudget">الميزانية الشهرية المخططة</label><input id="pBudget" class="in" type="number" min="0" step="any" inputmode="decimal"></div>
     <div class="f svcOnly"><label for="pCpl">تكلفة الليد المستهدفة</label><input id="pCpl" class="in" type="number" min="0" step="any" inputmode="decimal"></div>
+    <div class="f svcOnly"><label for="pLeads">تارجت الليدز في الشهر</label><input id="pLeads" class="in" type="number" min="0" step="1" inputmode="numeric" placeholder="لو فاضي = الميزانية ÷ تكلفة الليد"></div>
     <div class="f svcOnly"><label for="pCpm">تكلفة المسدج المستهدفة</label><input id="pCpm" class="in" type="number" min="0" step="any" inputmode="decimal"></div>
     <div class="f svcOnly"><label for="pRate">نسبة الحجز المستهدفة من الليدز (%)</label><input id="pRate" class="in" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
     <div class="f ecoOnly"><label for="pRoas">الـ ROAS المستهدف</label><input id="pRoas" class="in" type="number" min="0" step="any" inputmode="decimal"></div>
@@ -415,11 +414,9 @@ function render(){
   const accs=scopeAccounts();
   const svc=accs.filter(a=>a.type!=='ecom'),eco=accs.filter(a=>a.type==='ecom');
   alerts(svc);
-  insights(svc);
-  kpiSection('secSvc','kSvc','svcNote',svc,'service');
+  insights(svc,accs);
   budget(accs);
   platCompare(svc);
-  kpiSection('secEcom','kEco','ecoNote',eco,'ecom');
   chart(accs);
   tables(svc,eco);
   const camps=[...new Set(D.perf.map(r=>r.campaign).filter(Boolean))].slice(0,300);
@@ -497,13 +494,32 @@ function kTarget(accs,k,v){if(accs.length!==1)return'';const p=planFor(accs[0].i
   return `<span class="tgt">${g?`<span class="st ${g}"><i></i>${lbl}</span> · `:''}هدف الخطة: <bdi dir="ltr">${tg}</bdi></span>${bar}`}
 
 /* ---------- الهايلايتس ---------- */
-function insights(svc){const sec=$('secIns');const ids={};svc.forEach(a=>ids[a.id]=a);
+function insights(svc,accs){const sec=$('secIns');const ids={};svc.forEach(a=>ids[a.id]=a);accs=accs||svc;
   const t=new Date(),dd=n=>dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-n)),a1=dd(6),b0=dd(13),b1=dd(7);
   const all=(D.perfAll||[]).filter(r=>ids[r.accountId]&&(!ui.plat||r.platform===ui.plat));
   const now=all.filter(r=>r.date>=a1),prev=all.filter(r=>r.date>=b0&&r.date<=b1);
-  if(!now.length||!svc.length){sec.hidden=true;return}
   const c=currencyOf(svc),one=c!==null,S=sum(now),P=sum(prev),pc=(a,b)=>b?(a-b)/b*100:null,cards=[];
   const fmtPc=v=>v==null?'':(v>0?'↑ ':'↓ ')+Math.abs(Math.round(v))+'%';
+  /* الكروت الأساسية: الصرف والليدز والـ CPL مقابل تارجت الخطة — للشهر بتاع الفترة لحد آخر يوم فيها */
+  {const pe=period()[1],m=pe.slice(0,7),y=+m.slice(0,4),mo=+m.slice(5,7),dim=new Date(y,mo,0).getDate(),day=Math.min(dim,+pe.slice(8,10)),frac=day/dim;
+    const mon=r=>r.date.slice(0,7)===m&&r.date<=pe&&(!ui.plat||r.platform===ui.plat);
+    const sc=accs.filter(a=>(D.perfAll||[]).some(r=>r.accountId===a.id&&mon(r))||planFor(a.id,m));
+    const cc=currencyOf(sc),ok1=cc!==null&&sc.length;
+    let bud=0,ltg=0,nb=0,nl=0;sc.forEach(a=>{const p=planFor(a.id,m);if(!p)return;if(+p.budget){bud+=+p.budget;nb++}const lt=+p.leadsTarget||(+p.budget&&+p.cpl?p.budget/p.cpl:0);if(lt&&a.type!=='ecom'){ltg+=lt;nl++}});
+    const rows=(D.perfAll||[]).filter(r=>mon(r)&&sc.some(a=>a.id===r.accountId)),M=sum(rows);
+    const mname=new Date(y,mo-1,1).toLocaleDateString('ar-EG',{month:'long'});
+    const pcl=(v,f)=>{const d=v-f;return d>0.12?'bad':d>0.04?'warn':'good'};
+    if(ok1){
+      if(bud){const r=M.spend/bud;cards.push({k:'💰',t:'الصرف من التارجت',v:r*100,vf:x=>Math.round(x)+'%',d:`<bdi dir="ltr">${money(M.spend,cc)}</bdi> من <bdi dir="ltr">${money(bud,cc)}</bdi><small>فاضل <bdi dir="ltr">${money(Math.max(0,bud-M.spend),cc)}</bdi> · عدّى ${Math.round(frac*100)}% من ${mname}</small>`,bar:{v:r,f:frac},cl:pcl(r,frac)})}
+      else cards.push({k:'💰',t:'الصرف — '+mname,v:M.spend,vf:x=>money(x,cc),d:'<small>مفيش ميزانية في الخطة — ضيفها عشان تشوف النسبة والمتبقي</small>',cl:'navy'});
+      if(svc.length){
+        if(ltg){const r=M.leads/ltg,cl=r>=frac*0.96?'good':r>=frac*0.85?'warn':'bad';cards.push({k:'👥',t:'الليدز من التارجت',v:r*100,vf:x=>Math.round(x)+'%',d:`${int(M.leads)} من ${int(Math.round(ltg))} ليد<small>فاضل ${int(Math.max(0,Math.round(ltg-M.leads)))} · المفروض نكون وصلنا ${int(Math.round(ltg*frac))}</small>`,bar:{v:r,f:frac},cl})}
+        else cards.push({k:'👥',t:'الليدز — '+mname,v:M.leads,vf:x=>int(Math.round(x)),d:'<small>مفيش تارجت ليدز في الخطة</small>',cl:'navy'});
+        const cpl=M.leads?M.spend/M.leads:null;let tg=0,w=0;sc.forEach(a=>{const p=planFor(a.id,m);if(p&&+p.cpl&&a.type!=='ecom'){const lt=+p.leadsTarget||(+p.budget?p.budget/p.cpl:1);tg+=p.cpl*lt;w+=lt}});const tcpl=w?tg/w:null;
+        if(cpl!=null){const one1=sc.length===1?planFor(sc[0].id,m):null,g=tcpl?grade(cpl,tcpl,one1||{}):'';const dv=tcpl?(cpl-tcpl)/tcpl*100:null;
+          cards.push({k:'🎯',t:'تكلفة الليد (CPL)',v:cpl,vf:x=>money(x,cc),d:tcpl?`التارجت <bdi dir="ltr">${money(tcpl,cc)}</bdi><small>${Math.abs(dv)<1?'على التارجت بالظبط':(dv>0?'↑ '+Math.round(dv)+'% فوق التارجت':'↓ '+Math.round(-dv)+'% تحت التارجت')}</small>`:'<small>مفيش CPL مستهدف في الخطة</small>',cl:g==='g'?'good':g==='r'?'bad':g==='y'?'warn':'navy'})}}}
+  }
+  if(!now.length||!svc.length){if(cards.length)S.leads=0}
   // أحسن وأغلى أدسيت
   const by={};now.forEach(r=>{const a=ids[r.accountId],k=a.id+'|'+r.campaign+'|'+(r.adset||'');const o=by[k]||(by[k]={a,n:r.adset||'(من غير أدسيت)',camp:r.campaign,s:0,l:0,m:0});o.s+=+r.spend||0;o.l+=+r.leads||0;o.m+=+r.messages||0});
   const ad=Object.values(by),withL=ad.filter(o=>o.l>=5).map(o=>({...o,cpl:o.s/o.l}));
@@ -523,8 +539,8 @@ function insights(svc){const sec=$('secIns');const ids={};svc.forEach(a=>ids[a.i
   const pf={};now.forEach(r=>{const o=pf[r.platform]||(pf[r.platform]={s:0,l:0});o.s+=+r.spend||0;o.l+=+r.leads||0});const pl2=Object.entries(pf).filter(([,o])=>o.l>=5);
   if(pl2.length>1&&one){const b=pl2.sort((x,y)=>x[1].s/x[1].l-y[1].s/y[1].l)[0];cards.push({k:'📱',t:'أرخص منصة في الليد',v:b[1].s/b[1].l,vf:x=>money(x,c),d:`${PL[b[0]]||b[0]}<small>من ${pl2.length} منصات شغالة</small>`,cl:'good'})}
   if(!cards.length){sec.hidden=true;return}
-  sec.hidden=false;$('insNote').textContent='آخر 7 أيام'+(svc.length===1?' · '+svc[0].name:ui.acc.startsWith('c:')?' · '+ui.acc.slice(2):'');
-  $('insBox').innerHTML=cards.map((x,i)=>`<div class="icard ${x.cl}" style="animation-delay:${i*70}ms"><span class="k"><i aria-hidden="true">${x.k}</i>${x.t}</span><b class="v"><bdi dir="ltr" data-to="${x.v==null?'':x.v}">${x.v==null?x.vt:x.vf(0)}</bdi></b><div class="d">${x.d}</div></div>`).join('');
+  sec.hidden=false;$('insNote').textContent='التارجت عن الشهر · الباقي آخر 7 أيام'+(svc.length===1?' · '+svc[0].name:ui.acc.startsWith('c:')?' · '+ui.acc.slice(2):'');
+  $('insBox').innerHTML=cards.map((x,i)=>`<div class="icard ${x.cl}" style="animation-delay:${i*70}ms"><span class="k"><i aria-hidden="true">${x.k}</i>${x.t}</span><b class="v"><bdi dir="ltr" data-to="${x.v==null?'':x.v}">${x.v==null?x.vt:x.vf(0)}</bdi></b><div class="d">${x.d}</div>${x.bar?`<div class="pbar"><b class="${x.cl==='bad'?'r':x.cl==='warn'?'y':''}" style="width:${Math.min(100,x.bar.v*100)}%"></b><em style="inset-inline-start:${Math.min(100,x.bar.f*100)}%"></em></div>`:''}</div>`).join('');
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
   $('insBox').querySelectorAll('[data-to]').forEach((el,i)=>{const to=parseFloat(el.dataset.to);if(isNaN(to))return;const f=cards[i].vf;if(reduce){el.textContent=f(to);return}
     const t0=performance.now()+i*70,dur=900;const step=n=>{const p=Math.min(1,Math.max(0,(n-t0)/dur)),e=1-Math.pow(1-p,3);el.textContent=f(to*e);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
@@ -595,7 +611,7 @@ function fillPlan(){const id=$('pAcc').value,m=$('pMonth').value,a=accById(id);i
   const exact=(D.plans||[]).find(p=>p.accountId===id&&p.month===m),prev=exact?null:planFor(id,m),p=exact||prev||{};planEditing=exact||null;
   $('pInfo').textContent=exact?'آخر تحديث '+(p.updated?new Date(p.updated).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}):'')+(p.by?' · '+p.by:''):prev?'مفيش خطة للشهر ده — الأرقام منسوخة من خطة '+prev.month+'، عدّلها واحفظ':'مفيش خطة للأكاونت ده لسه. العملة: '+(cur(a)||'—');
   const v=(k)=>p[k]==null||p[k]===''?'':p[k];
-  $('pBudget').value=v('budget');$('pCpl').value=v('cpl');$('pCpm').value=v('cpm');$('pRate').value=v('rate');$('pRoas').value=v('roas');$('pWarn').value=v('warn');$('pCrit').value=v('crit');$('pCap').value=v('defaultCap');
+  $('pBudget').value=v('budget');$('pLeads').value=v('leadsTarget');$('pCpl').value=v('cpl');$('pCpm').value=v('cpm');$('pRate').value=v('rate');$('pRoas').value=v('roas');$('pWarn').value=v('warn');$('pCrit').value=v('crit');$('pCap').value=v('defaultCap');
   const eco=a.type==='ecom';document.querySelectorAll('#dPlan .svcOnly').forEach(e=>e.hidden=eco);document.querySelectorAll('#dPlan .ecoOnly').forEach(e=>e.hidden=!eco);
   $('pSvcs').innerHTML=(p.services||[]).map(svcRow).join('');$('pCaps').innerHTML=(p.caps||[]).map(capRow).join('');
   $('adsetList').innerHTML=[...new Set((D.perfAll||[]).filter(r=>r.accountId===id).map(r=>r.adset).filter(Boolean))].slice(0,400).map(x=>`<option value="${esc(x)}">`).join('');
@@ -607,7 +623,7 @@ $('dPlan').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if
 const rowsOf=box=>[...$(box).querySelectorAll('.prow')].map(r=>{const o={};r.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.type==='number'?(i.value===''?'':Number(i.value)):i.value.trim());return o});
 $('fPlan').addEventListener('submit',async e=>{e.preventDefault();const id=$('pAcc').value,m=$('pMonth').value;if(!id||!/^\d{4}-\d{2}$/.test(m))return;
   const n=k=>$(k).value===''?'':Number($(k).value);
-  const v={accountId:id,month:m,budget:n('pBudget'),cpl:n('pCpl'),cpm:n('pCpm'),rate:n('pRate'),roas:n('pRoas'),warn:n('pWarn'),crit:n('pCrit'),defaultCap:n('pCap'),
+  const v={accountId:id,month:m,budget:n('pBudget'),leadsTarget:n('pLeads'),cpl:n('pCpl'),cpm:n('pCpm'),rate:n('pRate'),roas:n('pRoas'),warn:n('pWarn'),crit:n('pCrit'),defaultCap:n('pCap'),
     services:rowsOf('pSvcs').filter(x=>x.name&&x.amount),caps:rowsOf('pCaps').filter(x=>x.adset&&x.cap),updated:Date.now(),by:ROLE==='owner'?'عايد':'التيم'};
   const pid=(id+'_'+m).slice(0,40);
   try{await call({action:'set',col:'adsPlans',id:pid,data:v});D.plans=(D.plans||[]).filter(p=>p.id!==pid).concat([{id:pid,...v}]);$('dPlan').close();render();toast('الخطة اتحفظت')}catch(err){toast('ما اتحفظتش — '+(err.code==='bad_request'?'الشيت لسه مش جاهز للخطط':'جرب تاني'))}});

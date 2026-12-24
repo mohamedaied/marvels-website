@@ -572,7 +572,8 @@ function budget(accs){const sec=$('secBud'),box=$('budBox');const t=new Date(),m
   box.innerHTML=list.map(({a,p})=>{const c=cur(a),rows=(D.perfAll||[]).filter(r=>r.accountId===a.id&&r.date.slice(0,7)===m),sp=rows.reduce((n,r)=>n+(+r.spend||0),0);
     const bar=(spent,amt)=>{const pc=amt?spent/amt:0,cl=pc>frac*1.15?'r':pc>frac*1.05?'y':'';return`<div class="pbar"><b class="${cl}" style="width:${Math.min(100,pc*100)}%"></b><em style="inset-inline-start:${frac*100}%"></em></div>`};
     const proj=day?sp/day*dim:0;let pace='';
-    if(sp&&proj>p.budget*1.1){const left=dim-Math.ceil(p.budget/(sp/day));pace=`<p class="pace r">⚠ صرف أسرع من وتيرة الأيام — متوقع يخلص الميزانية قبل آخر الشهر بـ ${Math.max(1,left)} يوم</p>`}
+    if(sp>=p.budget)pace=`<p class="pace r">⚠ عدّى الميزانية بـ ${money(sp-p.budget,c)} (${Math.round((sp/p.budget-1)*100)}%)</p>`;
+    else if(sp&&proj>p.budget*1.1){const left=dim-Math.ceil(p.budget/(sp/day));pace=`<p class="pace r">⚠ صرف أسرع من وتيرة الأيام — متوقع يخلص الميزانية قبل آخر الشهر بـ ${Math.max(1,left)} يوم</p>`}
     else if(sp&&day>=5&&proj<p.budget*.85)pace=`<p class="pace w">صرف أبطأ من الخطة — بالوتيرة دي هيتصرف حوالي ${money(proj,c)} من ${money(+p.budget,c)}</p>`;
     let sv='';const svcs=(p.services||[]).filter(x=>x&&x.name&&+x.amount);
     if(svcs.length){let used=0;sv=svcs.map(x=>{const keys=String(x.match||x.name).split(/[,،]/).map(k=>k.trim().toLowerCase()).filter(Boolean);

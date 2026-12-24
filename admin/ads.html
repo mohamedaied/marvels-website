@@ -430,14 +430,15 @@ function spendLabel(accs){const by={};accs.forEach(a=>{const s=sum(filteredPerf(
 function kpiSection(sec,box,note,accs,type){
   $(sec).hidden=!accs.length;if(!accs.length)return;
   const ids=new Set(accs.map(a=>a.id)),s=sum(filteredPerf(ids)),c=currencyOf(accs),one=c!==null;
-  const b=bsum(D.bookings.filter(r=>ids.has(r.accountId)));
+  const b=bsum(D.bookings.filter(r=>ids.has(r.accountId))),hasBkSrc=(D.bookingsAll||D.bookings).some(r=>ids.has(r.accountId));
   const K=(v,l,cl)=>`<div class="kpi ${cl||''}"><b class="num"><bdi dir="ltr">${v}</bdi></b><span>${l}</span></div>`;
   $(note).textContent=(accs.length>1?accs.length+' أكاونت':accs[0].name)+(one?'':' · عملات مختلفة، التكلفة بتظهر لكل أكاونت في الجدول');
   if(type==='service'){
     const res=s.leads;
     $(box).innerHTML=K(one?money(s.spend,c):spendLabel(accs),'السبند')+K(int(s.messages),'مسدجات','res')+K(int(s.leads),'ليدز','res')
       +K(one?money(ratio(s.spend,s.messages),c):'—','تكلفة المسدج'+kTarget(accs,'cpm',ratio(s.spend,s.messages)),'cost')+K(one?money(ratio(s.spend,s.leads),c):'—','تكلفة الليد'+kTarget(accs,'cpl',ratio(s.spend,s.leads)),'cost')
-      +K(int(b.bookings),'حجوزات','acc')+K(res?(b.bookings/res*100).toFixed(1)+'%':'—','نسبة الحجز (من الليدز)'+kTarget(accs,'rate',res?b.bookings/res*100:null),'acc')+K(int(b.attended),'حضور'+(b.bookings?' · '+Math.round(b.attended/b.bookings*100)+'% من الحجوزات':''),'acc');
+      +(hasBkSrc?K(int(b.bookings),'حجوزات','acc')+K(res?(b.bookings/res*100).toFixed(1)+'%':'—','نسبة الحجز (من الليدز)'+kTarget(accs,'rate',res?b.bookings/res*100:null),'acc')+K(int(b.attended),'حضور'+(b.bookings?' · '+Math.round(b.attended/b.bookings*100)+'% من الحجوزات':''),'acc')
+        :K('—','حجوزات · مفيش شيت حجوزات مربوط بالعميل ده','acc'));
   }else{
     $(box).innerHTML=K(one?money(s.spend,c):spendLabel(accs),'السبند')+K(int(s.orders),'أوردرات','res')+K(one?money(ratio(s.spend,s.orders),c):'—','تكلفة الأوردر','cost')
       +K(s.revenue&&one?(s.revenue/s.spend).toFixed(2)+'x':'—','العائد على السبند (ROAS)'+(s.revenue&&one?' · مبيعات '+money(s.revenue,c):''));
@@ -503,11 +504,6 @@ function insights(svc){const sec=$('secIns');const ids={};svc.forEach(a=>ids[a.i
   if(!now.length||!svc.length){sec.hidden=true;return}
   const c=currencyOf(svc),one=c!==null,S=sum(now),P=sum(prev),pc=(a,b)=>b?(a-b)/b*100:null,cards=[];
   const fmtPc=v=>v==null?'':(v>0?'↑ ':'↓ ')+Math.abs(Math.round(v))+'%';
-  // سبند الأسبوع
-  const sp=pc(S.spend,P.spend);cards.push({k:'💰',t:'سبند آخر 7 أيام',v:one?S.spend:null,vf:x=>money(x,c),vt:one?null:spendLabel(svc),d:sp==null?'':`${fmtPc(sp)} عن الأسبوع اللي قبله`,cl:'navy'});
-  // تكلفة الليد
-  if(S.leads&&one){const cn=S.spend/S.leads,cp=P.leads?P.spend/P.leads:null,ch=cp?pc(cn,cp):null;const pl=svc.length===1?planFor(svc[0].id):null;const g=pl&&pl.cpl?grade(cn,+pl.cpl,pl):'';
-    cards.push({k:'🎯',t:'تكلفة الليد آخر 7 أيام',v:cn,vf:x=>money(x,c),d:(ch==null?'':`${fmtPc(ch)} عن الأسبوع اللي فات`)+(g?`<small>${GT[g]} · الهدف ${money(+pl.cpl,c)}</small>`:''),cl:g==='g'?'good':g==='r'?'bad':g==='y'?'warn':(ch!=null&&ch>5?'bad':ch!=null&&ch<-5?'good':'navy')})}
   // أحسن وأغلى أدسيت
   const by={};now.forEach(r=>{const a=ids[r.accountId],k=a.id+'|'+r.campaign+'|'+(r.adset||'');const o=by[k]||(by[k]={a,n:r.adset||'(من غير أدسيت)',camp:r.campaign,s:0,l:0,m:0});o.s+=+r.spend||0;o.l+=+r.leads||0;o.m+=+r.messages||0});
   const ad=Object.values(by),withL=ad.filter(o=>o.l>=5).map(o=>({...o,cpl:o.s/o.l}));

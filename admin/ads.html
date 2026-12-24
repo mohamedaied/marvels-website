@@ -143,6 +143,20 @@ nav.bar{position:sticky;top:0;z-index:5;background:var(--bg)}
 @media (display-mode:standalone){header.band{padding-top:calc(14px + env(safe-area-inset-top))}}
 </style>
 <style>
+/* الهايلايتس */
+.ins{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.icard{position:relative;border-radius:16px;padding:16px 16px 14px;background:var(--card);overflow:hidden;opacity:0;transform:translateY(12px);animation:iup .55s cubic-bezier(.2,.7,.2,1) forwards}
+.icard::after{content:"";position:absolute;inset-inline-end:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:var(--ic,var(--teal));opacity:.12;transition:transform .5s}
+.icard:hover::after{transform:scale(1.25)}
+.icard .k{font-size:12.5px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.icard .k i{font-style:normal;font-size:15px}
+.icard b.v{display:block;font-family:Archivo,"IBM Plex Sans Arabic",sans-serif;font-stretch:112%;font-weight:800;font-size:30px;line-height:1.1;margin:6px 0 4px;color:var(--ic,var(--ink))}
+.icard .d{font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
+.icard .d small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.icard.good{--ic:light-dark(#1F7A4D,#5FD39A)}.icard.bad{--ic:var(--red)}.icard.warn{--ic:#E0A100}.icard.acc{--ic:var(--acc)}.icard.navy{--ic:var(--teal)}
+@keyframes iup{to{opacity:1;transform:none}}
+@media(max-width:640px){.ins{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}.ins::-webkit-scrollbar{display:none}.icard{scroll-snap-align:start}.icard b.v{font-size:26px}}
+@media (prefers-reduced-motion:reduce){.icard{opacity:1;transform:none}}
 /* الخطة: ألوان الحالة */
 .st{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .st i{width:9px;height:9px;border-radius:50%;display:inline-block;background:currentColor}
@@ -171,6 +185,7 @@ tr.rg td.nm{box-shadow:inset -4px 0 0 light-dark(#1F7A4D,#5FD39A)}tr.ry td.nm{bo
 </style>
 <main id="main">
   <div class="band" id="alertBox" hidden style="padding-bottom:0"></div>
+  <section class="band sec" id="secIns" hidden style="padding-bottom:0"><h2>أهم حاجة دلوقتي <small id="insNote"></small></h2><div class="ins" id="insBox"></div></section>
   <section class="band sec" id="secSvc"><h2>الخدمات <small id="svcNote"></small></h2><div class="kpis" id="kSvc"></div></section>
   <section class="band sec" id="secEcom" style="padding-top:0"><h2>المنتجات <small id="ecoNote"></small></h2><div class="kpis" id="kEco"></div></section>
   <section class="band sec" id="secBud" style="padding-top:0" hidden><h2>الميزانية <small id="budNote"></small></h2><div id="budBox"></div></section>
@@ -309,7 +324,8 @@ const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const PL={meta:'Meta',tiktok:'TikTok',snap:'Snapchat',google:'Google'};
 let KEY=ls.get('mv.team.key',''),ROLE=null,D={accounts:[],perf:[],bookings:[],meta:{}};
-let ui={acc:ls.get('mv.ads.acc',''),plat:'',range:ls.get('mv.ads.range','month'),from:'',to:'',lv:'total',sort:{k:'spend',d:-1}};
+let picked=false;
+let ui={acc:'',plat:'',range:ls.get('mv.ads.range','month'),from:'',to:'',lv:'total',sort:{k:'spend',d:-1}};
 let toastT=0;
 function toast(m){$('toast').textContent=m;$('toast').style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',5000)}
 function setMode(t,w){$('mode').textContent=t;$('mode').className=w?'warn':''}
@@ -375,6 +391,9 @@ function scopeAccounts(){const a=active();return ui.acc?a.filter(x=>x.id===ui.ac
 function filteredPerf(ids){return D.perf.filter(r=>ids.has(r.accountId)&&(!ui.plat||r.platform===ui.plat))}
 
 function render(){
+  // أول فتحة: عميل عشوائي من اللي عليهم صرف (مش كل الأكاونتات)
+  if(!picked&&ROLE&&ROLE!=='client'){picked=true;const sp={};D.perf.forEach(r=>{const a=accById(r.accountId);if(a&&a.active!=='no'&&a.client&&a.type!=='ecom')sp[a.client]=(sp[a.client]||0)+(+r.spend||0)});
+    const L=Object.keys(sp).filter(c=>sp[c]>0);if(L.length)ui.acc='c:'+L[Math.floor(Math.random()*L.length)]}
   // account picker
   const clients=[...new Set(active().map(a=>a.client).filter(Boolean))];
   const opt=(v,t)=>`<option value="${esc(v)}"${ui.acc===v?' selected':''}>${esc(t)}</option>`;
@@ -387,6 +406,7 @@ function render(){
   const accs=scopeAccounts();
   const svc=accs.filter(a=>a.type!=='ecom'),eco=accs.filter(a=>a.type==='ecom');
   alerts(svc);
+  insights(svc);
   kpiSection('secSvc','kSvc','svcNote',svc,'service');
   budget(accs);
   platCompare(svc);
@@ -459,12 +479,49 @@ function trendMap(accs,lv){lv=lv||ui.lv;const t=new Date(),d=n=>dstr(new Date(t.
     const o=m[k]||(m[k]={n:{s:0,l:0,m:0},p:{s:0,l:0,m:0}});const x=r.date>=a1?o.n:r.date<=b1?o.p:null;if(!x)return;x.s+=+r.spend||0;x.l+=+r.leads||0;x.m+=+r.messages||0});
   const out={};for(const k in m){const{n,p}=m[k];const cn=n.l?n.s/n.l:n.m?n.s/n.m:null,cp=n.l?(p.l?p.s/p.l:null):(n.m&&p.m?p.s/p.m:null);if(cn!=null&&cp)out[k]=(cn-cp)/cp*100}
   return out}
-function trendHtml(v){const a=Math.abs(v);if(a<3)return'<span class="tr-fl">→ ثابت</span>';return v>0?`<span class="tr-up">↑ ${Math.round(a)}%</span>`:`<span class="tr-dn">↓ ${Math.round(a)}%</span>`}
+function trendHtml(v){const a=Math.abs(v);if(a<1)return'<span class="tr-fl">= على الهدف</span>';return v>0?`<span class="tr-up">↑ ${Math.round(a)}% فوق الهدف</span>`:`<span class="tr-dn">↓ ${Math.round(a)}% تحت الهدف</span>`}
 function kTarget(accs,k,v){if(accs.length!==1)return'';const p=planFor(accs[0].id);if(!p||!p[k])return'';const c=cur(accs[0]);
   const g=grade(v,Number(p[k]),p,k==='rate'),tg=k==='rate'?p[k]+'%':money(Number(p[k]),c);
   const lbl=k==='rate'?{g:'محقق الهدف',y:'أقل شوية من المستهدف',r:'أقل من المستهدف'}[g]:GT[g];
   const bar=k==='rate'&&v!=null?`<span class="pbar" style="display:block"><b class="${g==='g'?'':g}" style="width:${Math.min(100,v/p[k]*100)}%"></b></span>`:'';
   return `<span class="tgt">${g?`<span class="st ${g}"><i></i>${lbl}</span> · `:''}هدف الخطة: <bdi dir="ltr">${tg}</bdi></span>${bar}`}
+
+/* ---------- الهايلايتس ---------- */
+function insights(svc){const sec=$('secIns');const ids={};svc.forEach(a=>ids[a.id]=a);
+  const t=new Date(),dd=n=>dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-n)),a1=dd(6),b0=dd(13),b1=dd(7);
+  const all=(D.perfAll||[]).filter(r=>ids[r.accountId]&&(!ui.plat||r.platform===ui.plat));
+  const now=all.filter(r=>r.date>=a1),prev=all.filter(r=>r.date>=b0&&r.date<=b1);
+  if(!now.length||!svc.length){sec.hidden=true;return}
+  const c=currencyOf(svc),one=c!==null,S=sum(now),P=sum(prev),pc=(a,b)=>b?(a-b)/b*100:null,cards=[];
+  const fmtPc=v=>v==null?'':(v>0?'↑ ':'↓ ')+Math.abs(Math.round(v))+'%';
+  // سبند الأسبوع
+  const sp=pc(S.spend,P.spend);cards.push({k:'💰',t:'سبند آخر 7 أيام',v:one?S.spend:null,vf:x=>money(x,c),vt:one?null:spendLabel(svc),d:sp==null?'':`${fmtPc(sp)} عن الأسبوع اللي قبله`,cl:'navy'});
+  // تكلفة الليد
+  if(S.leads&&one){const cn=S.spend/S.leads,cp=P.leads?P.spend/P.leads:null,ch=cp?pc(cn,cp):null;const pl=svc.length===1?planFor(svc[0].id):null;const g=pl&&pl.cpl?grade(cn,+pl.cpl,pl):'';
+    cards.push({k:'🎯',t:'تكلفة الليد آخر 7 أيام',v:cn,vf:x=>money(x,c),d:(ch==null?'':`${fmtPc(ch)} عن الأسبوع اللي فات`)+(g?`<small>${GT[g]} · الهدف ${money(+pl.cpl,c)}</small>`:''),cl:g==='g'?'good':g==='r'?'bad':g==='y'?'warn':(ch!=null&&ch>5?'bad':ch!=null&&ch<-5?'good':'navy')})}
+  // أحسن وأغلى أدسيت
+  const by={};now.forEach(r=>{const a=ids[r.accountId],k=a.id+'|'+r.campaign+'|'+(r.adset||'');const o=by[k]||(by[k]={a,n:r.adset||'(من غير أدسيت)',camp:r.campaign,s:0,l:0,m:0});o.s+=+r.spend||0;o.l+=+r.leads||0;o.m+=+r.messages||0});
+  const ad=Object.values(by),withL=ad.filter(o=>o.l>=5).map(o=>({...o,cpl:o.s/o.l}));
+  if(withL.length>1){const best=withL.slice().sort((x,y)=>x.cpl-y.cpl)[0],worst=withL.slice().sort((x,y)=>y.cpl-x.cpl)[0];
+    cards.push({k:'🏆',t:'أرخص أدسيت في الليدز',v:best.cpl,vf:x=>money(x,cur(best.a)),d:`${esc(best.n)}<small>${int(best.l)} ليد · ${esc(best.camp||'')}</small>`,cl:'good'});
+    if(worst!==best)cards.push({k:'🔥',t:'أغلى أدسيت في الليدز',v:worst.cpl,vf:x=>money(x,cur(worst.a)),d:`${esc(worst.n)}<small>${int(worst.l)} ليد · ${money(worst.s,cur(worst.a))} سبند</small>`,cl:'bad'})}
+  const burn=ad.filter(o=>!o.l&&!o.m&&o.s>0).sort((x,y)=>y.s-x.s)[0];
+  if(burn&&S.spend&&burn.s/S.spend>.03)cards.push({k:'⚠️',t:'بيصرف من غير نتايج',v:burn.s,vf:x=>money(x,cur(burn.a)),d:`${esc(burn.n)}<small>ولا ليد ولا مسدج آخر 7 أيام</small>`,cl:'warn'});
+  // الحجوزات
+  const bk=(D.bookingsAll||[]).filter(b=>ids[b.accountId]&&b.date>=a1),bn=bk.reduce((n,b)=>n+(+b.bookings||0),0);
+  if(bn){const rate=S.leads?bn/S.leads*100:null,pl=svc.length===1?planFor(svc[0].id):null,g=pl&&pl.rate&&rate!=null?grade(rate,+pl.rate,pl,true):'';
+    cards.push({k:'📅',t:'حجوزات آخر 7 أيام',v:bn,vf:x=>int(Math.round(x)),d:rate!=null?`نسبة الحجز ${rate.toFixed(1)}% من الليدز`+(g?`<small>الهدف ${pl.rate}% · ${g==='g'?'محقق':'أقل من المستهدف'}</small>`:''):'',cl:g==='g'?'good':g==='r'?'bad':g==='y'?'warn':'acc'})}
+  // أحسن يوم
+  const day={};now.forEach(r=>{day[r.date]=(day[r.date]||0)+(+r.leads||0)+(+r.messages||0)});const bd=Object.entries(day).sort((x,y)=>y[1]-x[1])[0];
+  if(bd&&bd[1])cards.push({k:'⭐',t:'أحسن يوم في النتايج',v:bd[1],vf:x=>int(Math.round(x)),d:parseD(bd[0]).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})+'<small>ليدز + مسدجات</small>',cl:'acc'});
+  // أحسن منصة
+  const pf={};now.forEach(r=>{const o=pf[r.platform]||(pf[r.platform]={s:0,l:0});o.s+=+r.spend||0;o.l+=+r.leads||0});const pl2=Object.entries(pf).filter(([,o])=>o.l>=5);
+  if(pl2.length>1&&one){const b=pl2.sort((x,y)=>x[1].s/x[1].l-y[1].s/y[1].l)[0];cards.push({k:'📱',t:'أرخص منصة في الليد',v:b[1].s/b[1].l,vf:x=>money(x,c),d:`${PL[b[0]]||b[0]}<small>من ${pl2.length} منصات شغالة</small>`,cl:'good'})}
+  sec.hidden=false;$('insNote').textContent='آخر 7 أيام'+(svc.length===1?' · '+svc[0].name:ui.acc.startsWith('c:')?' · '+ui.acc.slice(2):'');
+  $('insBox').innerHTML=cards.map((x,i)=>`<div class="icard ${x.cl}" style="animation-delay:${i*70}ms"><span class="k"><i aria-hidden="true">${x.k}</i>${x.t}</span><b class="v"><bdi dir="ltr" data-to="${x.v==null?'':x.v}">${x.v==null?x.vt:x.vf(0)}</bdi></b><div class="d">${x.d}</div></div>`).join('');
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  $('insBox').querySelectorAll('[data-to]').forEach((el,i)=>{const to=parseFloat(el.dataset.to);if(isNaN(to))return;const f=cards[i].vf;if(reduce){el.textContent=f(to);return}
+    const t0=performance.now()+i*70,dur=900;const step=n=>{const p=Math.min(1,Math.max(0,(n-t0)/dur)),e=1-Math.pow(1-p,3);el.textContent=f(to*e);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)})}
 
 /* ---------- التنبيهات أعلى الصفحة ---------- */
 function capInfo(accs){const t=new Date(),td=dstr(t),y=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-1)),y2=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-2));
@@ -604,10 +661,10 @@ function table(accs,type){
   const cols=type==='service'
     ?[['spend','السبند'],['messages','مسدجات'],['leads','ليدز'],['cpm','تكلفة المسدج'],['cpl','تكلفة الليد'],['bookings','حجوزات'],['rate','نسبة الحجز من الليدز'],['attended','حضور']]
     :[['spend','السبند'],['orders','أوردرات'],['cpo','تكلفة الأوردر'],['revenue','المبيعات'],['roas','ROAS']];
-  const hasPlan=type==='service'&&accs.some(a=>planFor(a.id)),trends=hasPlan?trendMap(accs):{};
-  if(hasPlan){cols.unshift(['_st','الحالة']);cols.push(['_tr','الاتجاه (آخر 7 أيام)'])}
+  const hasPlan=type==='service'&&accs.some(a=>planFor(a.id));
+  if(hasPlan){cols.unshift(['_st','الحالة']);cols.push(['_tr','مقابل الهدف'])}
   if(lv==='total'&&accs.some(a=>(planFor(a.id)||{}).budget))cols.push(['_bud','من الميزانية']);
-  rows.forEach(r=>{r.st=hasPlan?rowStatus(r):null;r.tr=hasPlan?trends[r.key]:null});
+  rows.forEach(r=>{r.st=hasPlan?rowStatus(r):null;r.tr=r.st&&r.st.tg?(r.st.v-r.st.tg)/r.st.tg*100:null});
   if(ui.flag&&hasPlan&&lv!=='total')rows.splice(0,rows.length,...rows.filter(r=>r.st&&(r.st.c==='r'||r.st.c==='y')));
   const val=(r,k)=>{const c=cur(r.acc);switch(k){
     case'spend':return money(r.spend,c);case'cpm':return money(ratio(r.spend,r.messages),c);case'cpl':return money(ratio(r.spend,r.leads),c);
@@ -633,7 +690,7 @@ $('tables').addEventListener('change',e=>{const m=e.target.closest('[data-msort]
 $('tables').addEventListener('click',e=>{const th=e.target.closest('[data-sort]');if(!th)return;const k=th.dataset.sort;ui.sort=ui.sort.k===k?{k,d:-ui.sort.d}:{k,d:-1};render()});
 
 /* ---------- الفلاتر ---------- */
-$('acc').addEventListener('change',e=>{ui.acc=e.target.value;ls.set('mv.ads.acc',ui.acc);render()});
+$('acc').addEventListener('change',e=>{ui.acc=e.target.value;picked=true;render()});
 $('plat').addEventListener('change',e=>{ui.plat=e.target.value;render()});
 $('range').addEventListener('change',e=>{ui.range=e.target.value;ls.set('mv.ads.range',ui.range);if(ui.range==='custom'){const[f,t]=period();$('dFrom').value=ui.from||f;$('dTo').value=ui.to||t}$('customR').hidden=ui.range!=='custom';load()});
 ['dFrom','dTo'].forEach(id=>$(id).addEventListener('change',()=>{ui.from=$('dFrom').value;ui.to=$('dTo').value;if(ui.from&&ui.to&&ui.from<=ui.to)load()}));

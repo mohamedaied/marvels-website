@@ -378,6 +378,9 @@ function clientByKey_(k) {
 }
 SCHEMA.adsBookings = { sheet: 'الحجوزات', cols: ['id', 'date', 'accountId', 'campaign', 'bookings', 'attended', 'note', 'updated'] };
 ['spend', 'messages', 'leads', 'orders', 'revenue', 'bookings', 'attended'].forEach(c => NUM_COLS.push(c));
+SCHEMA.adsPlans = { sheet: 'خطة الميديا', cols: ['id', 'accountId', 'month', 'budget', 'cpl', 'cpm', 'rate', 'roas', 'warn', 'crit', 'defaultCap', 'services', 'caps', 'updated', 'by'] };
+['budget', 'cpl', 'cpm', 'rate', 'roas', 'warn', 'crit', 'defaultCap'].forEach(c => NUM_COLS.push(c));
+['services', 'caps'].forEach(c => JSON_COLS.push(c));
 Object.assign(LABELS, { platform: 'المنصة', type: 'النوع', adAccountId: 'Ad Account ID', currency: 'العملة', active: 'شغال', date: 'التاريخ',
   accountId: 'الأكاونت (ID)', campaign: 'الكامبين', adset: 'الأدسيت', ad: 'الإعلان', spend: 'السبند', messages: 'مسدجات', leads: 'ليدز',
   orders: 'أوردرات', revenue: 'المبيعات', source: 'المصدر', bookings: 'حجوزات', attended: 'حضور', note: 'ملاحظة' });
@@ -391,7 +394,7 @@ function adsHandle_(b, role) {
     const sb = sheetBookings_();
     let accts = read_('adsAccounts'), keep = () => true;
     if (role === 'client') { accts = accts.filter(x => x.client === b._client && x.active !== 'no'); const ids = {}; accts.forEach(x => { ids[x.id] = 1; }); keep = r => !!ids[r.accountId]; }
-    return json_({ ok: true, role: role, metaToken: role === 'client' ? undefined : (p.getProperty('META_TOKEN') || ''), client: b._client || '', clients: role === 'owner' ? read_('adsClients') : [], accounts: accts, perf: read_('adsPerf').filter(r => inR(r) && keep(r)).concat(sb.perf.filter(r => inR(r) && keep(r))), bookings: read_('adsBookings').filter(r => inR(r) && keep(r)).concat(sb.bookings.filter(r => inR(r) && keep(r))), sources: role === 'client' ? {} : sb.status,
+    return json_({ ok: true, role: role, plans: role === 'client' ? [] : read_('adsPlans'), metaToken: role === 'client' ? undefined : (p.getProperty('META_TOKEN') || ''), client: b._client || '', clients: role === 'owner' ? read_('adsClients') : [], accounts: accts, perf: read_('adsPerf').filter(r => inR(r) && keep(r)).concat(sb.perf.filter(r => inR(r) && keep(r))), bookings: read_('adsBookings').filter(r => inR(r) && keep(r)).concat(sb.bookings.filter(r => inR(r) && keep(r))), sources: role === 'client' ? {} : sb.status,
       meta: { last: JSON.parse(p.getProperty('META_LAST_SYNC') || 'null') } });
   }
   if (a === 'ads_refresh') { CacheService.getScriptCache().remove('sheet_bookings_v2'); return json_({ ok: true }); }

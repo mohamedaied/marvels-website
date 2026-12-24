@@ -522,6 +522,7 @@ function insights(svc){const sec=$('secIns');const ids={};svc.forEach(a=>ids[a.i
   // أحسن منصة
   const pf={};now.forEach(r=>{const o=pf[r.platform]||(pf[r.platform]={s:0,l:0});o.s+=+r.spend||0;o.l+=+r.leads||0});const pl2=Object.entries(pf).filter(([,o])=>o.l>=5);
   if(pl2.length>1&&one){const b=pl2.sort((x,y)=>x[1].s/x[1].l-y[1].s/y[1].l)[0];cards.push({k:'📱',t:'أرخص منصة في الليد',v:b[1].s/b[1].l,vf:x=>money(x,c),d:`${PL[b[0]]||b[0]}<small>من ${pl2.length} منصات شغالة</small>`,cl:'good'})}
+  if(!cards.length){sec.hidden=true;return}
   sec.hidden=false;$('insNote').textContent='آخر 7 أيام'+(svc.length===1?' · '+svc[0].name:ui.acc.startsWith('c:')?' · '+ui.acc.slice(2):'');
   $('insBox').innerHTML=cards.map((x,i)=>`<div class="icard ${x.cl}" style="animation-delay:${i*70}ms"><span class="k"><i aria-hidden="true">${x.k}</i>${x.t}</span><b class="v"><bdi dir="ltr" data-to="${x.v==null?'':x.v}">${x.v==null?x.vt:x.vf(0)}</bdi></b><div class="d">${x.d}</div></div>`).join('');
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;

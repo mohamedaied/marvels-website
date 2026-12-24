@@ -146,7 +146,7 @@ nav.bar{position:sticky;top:0;z-index:5;background:var(--bg)}
 /* أكبر المشاكل */
 .iss{display:grid;gap:8px}
 .isr{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center;text-align:start;width:100%;border:1px solid var(--line);border-inline-start:4px solid var(--red);border-radius:12px;padding:12px 14px;background:var(--bg);color:inherit;font:inherit;opacity:0;transform:translateY(8px);animation:iup .45s cubic-bezier(.2,.7,.2,1) forwards}
-.isr.y{border-inline-start-color:#E0A100}.isr:hover{background:var(--card)}
+.isr.y{border-inline-start-color:#E0A100}.isr.g{border-inline-start-color:light-dark(#1F7A4D,#5FD39A)}.isr:hover{background:var(--card)}
 .isr .ic{font-size:18px}.isr .tx b{display:block;font-size:15px;line-height:1.35}.isr .tx small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
 .isr .an{font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--card);white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
 .iss .ok{color:var(--mut);padding:10px 0}
@@ -195,6 +195,7 @@ tr.rg td.nm{box-shadow:inset -4px 0 0 light-dark(#1F7A4D,#5FD39A)}tr.ry td.nm{bo
 <main id="main">
   <div class="band" id="alertBox" hidden style="padding-bottom:0"></div>
   <section class="band sec" id="secIss" hidden style="padding-bottom:0"><h2>أكبر المشاكل دلوقتي <small id="issNote"></small></h2><div class="iss" id="issBox"></div></section>
+  <section class="band sec" id="secOpp" hidden style="padding-bottom:0"><h2>فرص — تزوّد فين <small id="oppNote"></small></h2><div class="iss" id="oppBox"></div></section>
   <section class="band sec" id="secIns" hidden style="padding-bottom:0"><h2>الأرقام مقابل الخطة <small id="insNote"></small></h2><div class="ins" id="insBox"></div></section>
   <section class="band sec" id="secBud" style="padding-top:0" hidden><h2>الميزانية <small id="budNote"></small></h2><div id="budBox"></div></section>
   <section class="band sec" id="secPlat" style="padding-top:0" hidden><h2>مقارنة المنصات <small id="platNote"></small></h2><div id="platBox"></div></section>
@@ -420,7 +421,7 @@ function render(){
 
   const accs=scopeAccounts();
   const svc=accs.filter(a=>a.type!=='ecom'),eco=accs.filter(a=>a.type==='ecom');
-  const allV=!ui.acc;issues(allV);if(allV)$('alertBox').hidden=true;else alerts(svc);
+  const allV=!ui.acc;issues(allV);opps(allV);if(allV)$('alertBox').hidden=true;else alerts(svc);
   insights(svc,accs);
   budget(accs);
   platCompare(svc);
@@ -500,6 +501,39 @@ function kTarget(accs,k,v){if(accs.length!==1)return'';const p=planFor(accs[0].i
   const bar=k==='rate'&&v!=null?`<span class="pbar" style="display:block"><b class="${g==='g'?'':g}" style="width:${Math.min(100,v/p[k]*100)}%"></b></span>`:'';
   return `<span class="tgt">${g?`<span class="st ${g}"><i></i>${lbl}</span> · `:''}هدف الخطة: <bdi dir="ltr">${tg}</bdi></span>${bar}`}
 
+const accTag=a=>esc(a.name)+(a.platform&&a.platform!=='meta'&&!new RegExp(PL[a.platform]||'^$','i').test(a.name)?' · '+(PL[a.platform]||''):'');
+/* ---------- الفرص: فين نزوّد ---------- */
+function opps(show){const sec=$('secOpp');if(!show||ROLE==='client'){sec.hidden=true;return}
+  const t=new Date(),td=dstr(t),m=td.slice(0,7),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),day=t.getDate(),frac=day/dim,left=dim-day;
+  const a7=dstr(new Date(t.getFullYear(),t.getMonth(),t.getDate()-6)),L=[],add=(score,ic,txt,sub,a)=>L.push({score,ic,txt,sub,a});
+  const byAcc={};(D.perfAll||[]).forEach(r=>{if(ui.plat&&r.platform!==ui.plat)return;(byAcc[r.accountId]=byAcc[r.accountId]||[]).push(r)});
+  const accW={};
+  active().filter(a=>a.type!=='ecom').forEach(a=>{const rows=byAcc[a.id]||[],c=cur(a),p=planFor(a.id,m),w=rows.filter(r=>r.date>=a7),W=sum(w),M=sum(rows.filter(r=>r.date.slice(0,7)===m));accW[a.id]=W;
+    if(!W.leads||W.spend<=0)return;const cpl=W.spend/W.leads;
+    // أكاونت أرخص من التارجت ولسه فيه ميزانية
+    if(p&&+p.cpl&&cpl<=p.cpl*0.85&&W.leads>=10){const room=+p.budget?p.budget-M.spend:null;const paceOk=!+p.budget||M.spend/p.budget<=frac*1.05;
+      if(paceOk)add(50+Math.min(30,(1-cpl/p.cpl)*60),'🚀','تكلفة الليد أقل من التارجت — فيه مساحة تزوّد',`${money(cpl,c)} آخر 7 أيام والتارجت ${money(+p.cpl,c)} (↓ ${Math.round((1-cpl/p.cpl)*100)}%)`+(room>0?` · فاضل ${money(room,c)} في الميزانية (حوالي ${money(room/Math.max(1,left),c)} في اليوم)`:''),a)}
+    // أدسيتس كسبانة جوه الأكاونت
+    const g={};w.forEach(r=>{const k=(r.campaign||'')+'|'+(r.adset||'');const o=g[k]||(g[k]={n:r.adset||r.campaign||'',camp:r.campaign,s:0,l:0});o.s+=+r.spend||0;o.l+=+r.leads||0});
+    const tg=p&&+p.cpl?+p.cpl:cpl;
+    Object.values(g).filter(o=>o.l>=8&&o.s/o.l<=tg*0.6).sort((x,y)=>(x.s/x.l)-(y.s/y.l)).slice(0,2).forEach(o=>{const oc=o.s/o.l;
+      add(30+Math.min(35,(1-oc/tg)*50)+Math.min(10,o.l/10),'💎','أدسيت كسبان — زوّد عليه',`${esc(o.n)}: ${int(o.l)} ليد بـ ${money(oc,c)} الليد (${Math.round((1-oc/tg)*100)}% أرخص من ${p&&+p.cpl?'التارجت':'متوسط الأكاونت'}) · ${money(o.s,c)} صرف بس آخر 7 أيام`,a)});
+    // نسبة حجز عالية
+    if(p&&+p.rate&&W.leads>=15){const bk=(D.bookingsAll||[]).filter(b=>b.accountId===a.id&&b.date>=a7);if(bk.length){const rt=bk.reduce((n,b)=>n+(+b.bookings||0),0)/W.leads*100;
+      if(rt>=p.rate*1.15)add(35,'📅','نسبة الحجز أعلى من التارجت — الليدز جودتها عالية',`${rt.toFixed(1)}% آخر 7 أيام والتارجت ${p.rate}% · زيادة الصرف هنا بتجيب حجوزات`,a)}}
+  });
+  // نقل ميزانية بين المنصات لنفس العميل
+  const byCl={};active().filter(a=>a.type!=='ecom'&&a.client).forEach(a=>{(byCl[a.client]=byCl[a.client]||[]).push(a)});
+  Object.entries(byCl).forEach(([cl,as])=>{const pf={};as.forEach(a=>{const W=accW[a.id];if(!W||!W.leads)return;const o=pf[a.platform]||(pf[a.platform]={s:0,l:0,cur:cur(a),a});o.s+=W.spend;o.l+=W.leads});
+    const E=Object.entries(pf).filter(([,o])=>o.l>=10);if(E.length<2||new Set(E.map(([,o])=>o.cur)).size>1)return;
+    E.sort((x,y)=>x[1].s/x[1].l-y[1].s/y[1].l);const [bp,b]=E[0],[wp,w]=E[E.length-1],cb=b.s/b.l,cw=w.s/w.l;
+    if(cw>=cb*1.5)add(40+Math.min(25,(cw/cb-1)*10),'🔁','انقل ميزانية لـ '+(PL[bp]||bp),`${PL[bp]||bp} بـ ${money(cb,b.cur)} الليد و${PL[wp]||wp} بـ ${money(cw,w.cur)} (آخر 7 أيام) — نفس العميل`,{name:cl,id:'c:'+cl,platform:''})});
+  L.sort((x,y)=>y.score-x.score);const top=L.slice(0,6);
+  if(!top.length){sec.hidden=true;return}sec.hidden=false;
+  $('oppNote').textContent='آخر 7 أيام · دوس تفتح الأكاونت';
+  $('oppBox').innerHTML=top.map((x,i)=>`<button type="button" class="isr g" data-goacc="${esc(x.a.id||'')}" style="animation-delay:${i*60}ms"><span class="ic" aria-hidden="true">${x.ic}</span><span class="tx"><b>${x.txt}</b><small>${x.sub}</small></span><span class="an">${accTag(x.a)}</span></button>`).join('')}
+$('oppBox').addEventListener('click',e=>{const b=e.target.closest('[data-goacc]');if(!b||!b.dataset.goacc)return;ui.acc=b.dataset.goacc;render();window.scrollTo({top:0,behavior:'smooth'})});
+
 /* ---------- أكبر المشاكل في كل الأكاونتات ---------- */
 function issues(show){const sec=$('secIss');if(!show||ROLE==='client'){sec.hidden=true;return}
   const t=new Date(),td=dstr(t),m=td.slice(0,7),dim=new Date(t.getFullYear(),t.getMonth()+1,0).getDate(),day=t.getDate(),frac=day/dim;
@@ -527,7 +561,7 @@ function issues(show){const sec=$('secIss');if(!show||ROLE==='client'){sec.hidde
   const errs=(D.meta&&D.meta.last&&D.meta.last.errors)||[];errs.slice(0,2).forEach(e=>{const nm=String(e).split(':')[0];const a=active().find(x=>x.name===nm);add(50,'r','🔌','Meta مش راضي يسحب أرقامه',String(e).split(':').slice(1).join(':').slice(0,120),a||{name:nm,id:''})});
   L.sort((x,y)=>y.score-x.score);const top=L.slice(0,8);sec.hidden=false;
   $('issNote').textContent=top.length?(L.length>8?'أهم 8 من '+L.length:L.length+' مشكلة')+' · دوس على أي واحدة تفتح الأكاونت':'';
-  $('issBox').innerHTML=top.length?top.map((x,i)=>`<button type="button" class="isr ${x.c==='r'?'':'y'}" data-goacc="${esc(x.a.id||'')}" style="animation-delay:${i*60}ms"><span class="ic" aria-hidden="true">${x.ic}</span><span class="tx"><b>${x.txt}</b><small>${x.sub}</small></span><span class="an">${esc(x.a.name)}${x.a.platform&&x.a.platform!=='meta'?' · '+(PL[x.a.platform]||''):''}</span></button>`).join('')
+  $('issBox').innerHTML=top.length?top.map((x,i)=>`<button type="button" class="isr ${x.c==='r'?'':'y'}" data-goacc="${esc(x.a.id||'')}" style="animation-delay:${i*60}ms"><span class="ic" aria-hidden="true">${x.ic}</span><span class="tx"><b>${x.txt}</b><small>${x.sub}</small></span><span class="an">${accTag(x.a)}</span></button>`).join('')
     :'<p class="ok">✓ مفيش مشاكل كبيرة دلوقتي في الأكاونتات اللي عليها خطة.</p>'}
 $('issBox').addEventListener('click',e=>{const b=e.target.closest('[data-goacc]');if(!b||!b.dataset.goacc)return;ui.acc=b.dataset.goacc;render();window.scrollTo({top:0,behavior:'smooth'})});
 

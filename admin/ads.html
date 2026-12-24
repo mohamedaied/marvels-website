@@ -205,9 +205,18 @@ td.nm{white-space:normal;min-width:180px;max-width:340px;overflow-wrap:anywhere}
 td .s{display:block;font-size:12px;color:var(--mut)}
 tr.tot td{font-weight:700;background:var(--card)}
 .pl{font-size:11px;border-radius:4px;padding:1px 6px;background:var(--card);margin-inline-start:6px}
+.plg{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;border-radius:999px;padding:3px 10px 3px 4px;white-space:nowrap}
+.plg i{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:11px;font-weight:900;font-family:Archivo,sans-serif;color:#fff}
+.plg[data-p=meta]{background:light-dark(#E8F0FE,#14243A)}.plg[data-p=meta] i{background:#1877F2}
+.plg[data-p=tiktok]{background:light-dark(#EEF0F2,#1E2A33)}.plg[data-p=tiktok] i{background:#111;box-shadow:inset 2px 0 0 #25F4EE,inset -2px 0 0 #FE2C55}
+.plg[data-p=snap]{background:light-dark(#FFFBD1,#2E2C12)}.plg[data-p=snap] i{background:#FFFC00;color:#111}
+.plg[data-p=google]{background:light-dark(#EAF3EC,#15281C)}.plg[data-p=google] i{background:conic-gradient(#EA4335 0 25%,#FBBC05 0 50%,#34A853 0 75%,#4285F4 0)}
+.plg small{font-weight:400;color:var(--mut);font-size:12px}
+.xbtn{min-height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:500}
+.thead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .empty{color:var(--mut);text-align:center;padding:28px 8px}
 </style>
-  <section class="band sec" style="padding-top:0"><h2 id="tTitle">حسب الأكاونت</h2><div id="tables"></div></section>
+  <section class="band sec" style="padding-top:0"><div class="thead"><h2 id="tTitle" style="margin:0">حسب الأكاونت</h2><button type="button" class="xbtn" id="xlsBtn">⬇ تصدير Excel</button></div><div id="tables"></div></section>
 </main>
 
 <style>
@@ -611,7 +620,7 @@ $('planBtn').onclick=openPlan;
 
 /* ---------- الجداول ---------- */
 function tables(svc,eco){
-  const lv=ui.lv;$('tTitle').textContent={total:'حسب الأكاونت',campaign:'حسب الكامبين',adset:'حسب الأدسيت',ad:'حسب الإعلان'}[lv];
+  EXP={};const lv=ui.lv;$('tTitle').textContent={total:'حسب الأكاونت',campaign:'حسب الكامبين',adset:'حسب الأدسيت',ad:'حسب الإعلان'}[lv];
   let html='';
   if(svc.length)html+=table(svc,'service');
   if(eco.length)html+=table(eco,'ecom');
@@ -655,6 +664,11 @@ function groupRows(accs){
     return r;
   });
 }
+const PLI={meta:'f',tiktok:'♪',snap:'👻',google:'G'};
+function platTag(a,accs){const same=accs.filter(x=>x.platform===a.platform).length>1;
+  return`<span class="plg" data-p="${esc(a.platform)}"><i aria-hidden="true">${PLI[a.platform]||'•'}</i>${PL[a.platform]||esc(a.platform)}${same?` <small>${esc(a.name.replace(/\s*—\s*(TikTok|Snapchat|Google Ads|Meta)\s*$/i,''))}</small>`:''}</span>`}
+const platText=(a,accs)=>(PL[a.platform]||a.platform)+(accs.filter(x=>x.platform===a.platform).length>1?' — '+a.name:'');
+let EXP={};
 function table(accs,type){
   const rows=groupRows(accs),multi=accs.length>1,lv=ui.lv,one=currencyOf(accs);
   const S=ui.sort;rows.sort((a,b)=>((Number(b[S.k])||0)-(Number(a[S.k])||0))*(-S.d));
@@ -675,8 +689,16 @@ function table(accs,type){
     case'_bud':{const p=planFor(r.acc.id);return p&&p.budget?Math.round(r.spend/p.budget*100)+'%':'—'}
     case'rate':{const d=r.leads;if(!(r.hasBk&&d))return'—';const v=r.bookings/d*100,p=planFor(r.acc.id),c=p&&p.rate?grade(v,p.rate,p,true):'';return c?`<span class="st ${c}">${v.toFixed(1)}%</span>`:v.toFixed(1)+'%'}
     default:return int(r[k])}};
-  const head=`<tr>${lv!=='total'&&multi?'<th>الأكاونت</th>':''}<th>${lv==='total'?'الأكاونت':{campaign:'الكامبين',adset:'الأدسيت',ad:'الإعلان'}[lv]}</th>${cols.map(([k,l])=>`<th class="n"${k[0]==='_'?'':` data-sort="${k}"`}>${l}${S.k===k?(S.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr>`;
-  const body=rows.map(r=>`<tr class="${r.st?'r'+r.st.c:''}">${lv!=='total'&&multi?`<td class="ac">${esc(r.acc.name)}</td>`:''}<td class="nm">${lv==='total'?esc(r.acc.name):esc(r.name)}${[...r.plats].map(p=>`<span class="pl">${PL[p]||esc(p)}</span>`).join('')}${r.sub?`<span class="s">${esc(r.sub)}</span>`:''}</td>${cols.map(([k,l])=>`<td class="n" data-l="${l}"><bdi dir="ltr">${val(r,k)}</bdi></td>`).join('')}</tr>`).join('');
+  const focus=!!ui.acc;
+  const head=`<tr>${lv!=='total'&&multi?`<th>${focus?'المنصة':'الأكاونت'}</th>`:''}<th>${lv==='total'?(focus?'المنصة':'الأكاونت'):{campaign:'الكامبين',adset:'الأدسيت',ad:'الإعلان'}[lv]}</th>${cols.map(([k,l])=>`<th class="n"${k[0]==='_'?'':` data-sort="${k}"`}>${l}${S.k===k?(S.d<0?' ↓':' ↑'):''}</th>`).join('')}</tr>`;
+  const body=rows.map(r=>`<tr class="${r.st?'r'+r.st.c:''}">${lv!=='total'&&multi?`<td class="ac">${focus?platTag(r.acc,accs):esc(r.acc.name)}</td>`:''}<td class="nm">${lv==='total'?(focus?platTag(r.acc,accs):esc(r.acc.name)):esc(r.name)}${focus&&(lv==='total'||multi)?'':[...r.plats].map(p=>`<span class="pl">${PL[p]||esc(p)}</span>`).join('')}${r.sub?`<span class="s">${esc(r.sub)}</span>`:''}</td>${cols.map(([k,l])=>`<td class="n" data-l="${l}"><bdi dir="ltr">${val(r,k)}</bdi></td>`).join('')}</tr>`).join('');
+  {const raw=(r,k)=>{switch(k){case'cpm':return ratio(r.spend,r.messages);case'cpl':return ratio(r.spend,r.leads);case'cpo':return ratio(r.spend,r.orders);
+      case'roas':return r.revenue&&r.spend?r.revenue/r.spend:null;case'bookings':case'attended':return r.hasBk?r[k]:null;case'rate':return r.hasBk&&r.leads?r.bookings/r.leads:null;
+      case'_st':return r.st?r.st.t:'';case'_tr':return r.tr!=null?r.tr/100:null;case'_bud':{const p=planFor(r.acc.id);return p&&p.budget?r.spend/p.budget:null}default:return r[k]}};
+    const lvName={total:'الأكاونت',campaign:'الكامبين',adset:'الأدسيت',ad:'الإعلان'}[lv];
+    EXP[type]={head:['العميل','المنصة','الأكاونت','العملة',...(lv==='total'?[]:[lvName]),...(lv==='adset'||lv==='ad'?['تبع']:[]),...cols.map(c=>c[1])],
+      pct:cols.map(c=>c[0]==='rate'||c[0]==='_tr'||c[0]==='_bud'),
+      rows:rows.map(r=>[r.acc.client||'',PL[r.acc.platform]||r.acc.platform,r.acc.name,cur(r.acc),...(lv==='total'?[]:[r.name]),...(lv==='adset'||lv==='ad'?[r.sub||'']:[]),...cols.map(c=>{const v=raw(r,c[0]);return v==null||(typeof v==='number'&&!isFinite(v))?'':(typeof v==='number'?Math.round(v*10000)/10000:v)})])}}
   let tot='';
   if(rows.length>1&&one!==null){const t={acc:{currency:one},...sum(rows.flatMap(r=>r.rows)),...bsum(D.bookings.filter(b=>accs.some(a=>a.id===b.accountId))),hasBk:true};
     tot=`<tr class="tot">${lv!=='total'&&multi?'<td></td>':''}<td class="nm">الإجمالي</td>${cols.map(([k,l])=>`<td class="n" data-l="${l}"><bdi dir="ltr">${val(t,k)}</bdi></td>`).join('')}</tr>`}
@@ -685,6 +707,24 @@ function table(accs,type){
 }
 document.querySelector('.sub').addEventListener('click',e=>{if(e.target.closest('a'))return;e.currentTarget.classList.toggle('open')});
 $('rfBtn').onclick=()=>{toast('بحدّث…');if(canSync()&&metaTok())sync(3);else load()};
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+$('xlsBtn').onclick=async()=>{if(!EXP.service&&!EXP.ecom){toast('مفيش أرقام تتصدّر');return}
+  const b=$('xlsBtn');b.disabled=true;b.textContent='بيجهّز…';
+  try{await loadXLSX();const X=window.XLSX,wb=X.utils.book_new(),[f,t]=period();
+    const scope=ui.acc?(ui.acc.startsWith('c:')?ui.acc.slice(2):(accById(ui.acc)||{}).name||''):'كل الأكاونتات';
+    const info=[['Marvels — بيرفورمانس الإعلانات'],['النطاق',scope],['الفترة',f+' → '+t],['المستوى',{total:'الإجمالي',campaign:'الكامبين',adset:'الأدسيت',ad:'الإعلان'}[ui.lv]],['المنصة',ui.plat?PL[ui.plat]:'كل المنصات'],['اتصدّر',new Date().toLocaleString('ar-EG')]];
+    X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(info),'معلومات');
+    for(const [k,nm] of [['service','الخدمات'],['ecom','المنتجات']]){const E=EXP[k];if(!E||!E.rows.length)continue;
+      const ws=X.utils.aoa_to_sheet([E.head,...E.rows]);const off=E.head.length-E.pct.length;
+      ws['!cols']=E.head.map((h,i)=>({wch:i<off?Math.min(40,Math.max(10,...[h,...E.rows.map(r=>r[i])].map(v=>String(v||'').length))):14}));
+      E.pct.forEach((p,j)=>{if(!p)return;for(let r=1;r<=E.rows.length;r++){const a=X.utils.encode_cell({r,c:off+j});if(ws[a]&&typeof ws[a].v==='number')ws[a].z='0.0%'}});
+      for(let r=1;r<=E.rows.length;r++)for(let c=off;c<E.head.length;c++){const a=X.utils.encode_cell({r,c});if(ws[a]&&typeof ws[a].v==='number'&&!ws[a].z)ws[a].z='#,##0.##'}
+      X.utils.book_append_sheet(wb,ws,nm)}
+    wb.Workbook={Views:[{RTL:true}]};
+    const safe=x=>String(x).replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim();
+    X.writeFile(wb,safe('Marvels Ads - '+scope+' - '+f+' to '+t)+'.xlsx')}
+  catch(e){toast('مش قادر أجهّز الملف — اتأكد من النت')}
+  b.disabled=false;b.textContent='⬇ تصدير Excel'};
 $('tables').addEventListener('click',e=>{if(e.target.closest('[data-unflag]')){ui.flag=false;render()}});
 $('tables').addEventListener('change',e=>{const m=e.target.closest('[data-msort]');if(!m)return;ui.sort={k:m.value,d:-1};render()});
 $('tables').addEventListener('click',e=>{const th=e.target.closest('[data-sort]');if(!th)return;const k=th.dataset.sort;ui.sort=ui.sort.k===k?{k,d:-ui.sort.d}:{k,d:-1};render()});

@@ -593,7 +593,6 @@ function insights(svc,accs){const sec=$('secIns');const ids={};svc.forEach(a=>id
   }
   if(!now.length||!svc.length){if(cards.length)S.leads=0}
   const by={};now.forEach(r=>{const a=ids[r.accountId],k=a.id+'|'+r.campaign+'|'+(r.adset||'');const o=by[k]||(by[k]={a,n:r.adset||'(من غير أدسيت)',camp:r.campaign,s:0,l:0,m:0});o.s+=+r.spend||0;o.l+=+r.leads||0;o.m+=+r.messages||0});
-    cards.push({k:'🏆',t:'أرخص أدسيت في الليدز',v:best.cpl,vf:x=>money(x,cur(best.a)),d:`${esc(best.n)}<small>${int(best.l)} ليد · ${esc(best.camp||'')}</small>`,cl:'good'});
   const ad=Object.values(by);
   const burn=ad.filter(o=>!o.l&&!o.m&&o.s>0).sort((x,y)=>y.s-x.s)[0];
   if(burn&&S.spend&&burn.s/S.spend>.03)cards.push({k:'⚠️',t:'بيصرف من غير نتايج',v:burn.s,vf:x=>money(x,cur(burn.a)),d:`${esc(burn.n)}<small>ولا ليد ولا مسدج آخر 7 أيام</small>`,cl:'warn'});
